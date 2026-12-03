@@ -71,11 +71,8 @@
   let stopHeroCanvas = null;
 
   function applyAccent(accent) {
-    state.accent = accent;
-    localStorage.setItem('tools_accent', accent);
-    if (accent === 'amber') document.documentElement.removeAttribute('data-accent');
-    else document.documentElement.setAttribute('data-accent', accent);
-    $$('#accentChoice button').forEach((b) => b.classList.toggle('on', b.dataset.accent === accent));
+    state.accent = C.applyAccentColor(accent);
+    $$('#accentChoice button').forEach((b) => b.classList.toggle('on', b.dataset.accent === state.accent));
   }
 
   function applyLang(lang) {
@@ -115,8 +112,9 @@
     state.lbIndex = Math.max(0, Math.min(index, images.length - 1));
     updateLightbox();
     const lb = $('#lightbox');
+    lb.hidden = false;
     lb.classList.remove('zoom');
-    lb.classList.add('open');
+    requestAnimationFrame(() => lb.classList.add('open'));
     lb.setAttribute('aria-hidden', 'false');
   }
 
@@ -124,6 +122,7 @@
     const lb = $('#lightbox');
     lb.classList.remove('open', 'zoom');
     lb.setAttribute('aria-hidden', 'true');
+    lb.hidden = true;
   }
 
   function updateLightbox() {
