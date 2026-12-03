@@ -51,6 +51,117 @@ window.ToolsCore = (() => {
       .replace(/"/g, '&quot;');
   }
 
+  function stripMarkdown(src = '') {
+    return String(src || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^#{1,6}\s+/gm, '')
+      .replace(/^>\s?/gm, '')
+      .replace(/^[\-*+]\s+/gm, '')
+      .replace(/^\d+\.\s+/gm, '')
+      .replace(/[*_~]+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function renderInlineMd(escapedLine) {
+    return escapedLine
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  }
+
+  function renderMarkdown(src = '') {
+    const text = String(src || '').replace(/\r\n?/g, '\n');
+    if (!text.trim()) return '';
+
+    const codeBlocks = [];
+    const withPlaceholders = text.replace(/```[^\n]*\n([\s\S]*?)```/g, (_, code) => {
+      const idx = codeBlocks.length;
+      codeBlocks.push(`<pre><code>${escHtml(code.replace(/\n$/, ''))}</code></pre>`);
+      return `\n@@CODEBLOCK_${idx}@@\n`;
+    });
+
+    const lines = withPlaceholders.split('\n');
+    const out = [];
+    let inUl = false;
+    let inOl = false;
+    let para = [];
+
+    const flushPara = () => {
+      if (!para.length) return;
+      out.push(`<p>${para.map((l) => renderInlineMd(escHtml(l))).join('<br>')}</p>`);
+      para = [];
+    };
+    const closeLists = () => {
+      if (inUl) { out.push('</ul>'); inUl = false; }
+      if (inOl) { out.push('</ol>'); inOl = false; }
+    };
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      const cbMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
+      if (cbMatch) {
+        flushPara();
+        closeLists();
+        out.push(codeBlocks[Number(cbMatch[1])]);
+        continue;
+      }
+      if (!trimmed) {
+        flushPara();
+        closeLists();
+        continue;
+      }
+      if (/^---+$/.test(trimmed) || /^\*\*\*+$/.test(trimmed)) {
+        flushPara();
+        closeLists();
+        out.push('<hr>');
+        continue;
+      }
+      const h = trimmed.match(/^(#{1,3})\s+(.+)$/);
+      if (h) {
+        flushPara();
+        closeLists();
+        const lvl = h[1].length + 2;
+        out.push(`<h${lvl}>${renderInlineMd(escHtml(h[2]))}</h${lvl}>`);
+        continue;
+      }
+      const bq = trimmed.match(/^>\s?(.*)$/);
+      if (bq) {
+        flushPara();
+        closeLists();
+        out.push(`<blockquote>${renderInlineMd(escHtml(bq[1]))}</blockquote>`);
+        continue;
+      }
+      const ul = trimmed.match(/^[-*+]\s+(.+)$/);
+      if (ul) {
+        flushPara();
+        if (inOl) { out.push('</ol>'); inOl = false; }
+        if (!inUl) { out.push('<ul>'); inUl = true; }
+        out.push(`<li>${renderInlineMd(escHtml(ul[1]))}</li>`);
+        continue;
+      }
+      const ol = trimmed.match(/^\d+\.\s+(.+)$/);
+      if (ol) {
+        flushPara();
+        if (inUl) { out.push('</ul>'); inUl = false; }
+        if (!inOl) { out.push('<ol>'); inOl = true; }
+        out.push(`<li>${renderInlineMd(escHtml(ol[1]))}</li>`);
+        continue;
+      }
+      closeLists();
+      para.push(line);
+    }
+
+    flushPara();
+    closeLists();
+    return out.join('');
+  }
+
   function formatBytes(n) {
     if (!Number.isFinite(n) || n < 0) return '0 B';
     if (n < 1024) return `${n} B`;
@@ -634,6 +745,8 @@ window.ToolsCore = (() => {
     bytesToB64,
     b64ToBytes,
     escHtml,
+    stripMarkdown,
+    renderMarkdown,
     formatBytes,
     formatDate,
     formatVersion,

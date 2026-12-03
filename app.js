@@ -258,7 +258,12 @@
     $('#dmHeader').textContent = cat || 'Details';
     $('#dmFile').textContent = `${script.filename} · ${size}`;
     $('#dmTitle').textContent = script.title;
-    $('#dmDesc').textContent = script.description || '';
+    const descEl = $('#dmDesc');
+    if (script.descriptionFormat === 'md' || /(^|\n)\s*(#{1,3}\s|[-*+]\s|\d+\.\s|>\s|```)|\*\*[^*]+\*\*/.test(script.description || '')) {
+      descEl.innerHTML = C.renderMarkdown(script.description || '');
+    } else {
+      descEl.innerHTML = `<p style="white-space:pre-line;">${C.escHtml(script.description || '')}</p>`;
+    }
     $('#dmBadges').innerHTML = [
       cat ? `<span class="yours acc">${C.escHtml(cat)}</span>` : '',
       `<span class="yours">${C.escHtml(C.formatVersion(script.version || '1.0.0'))}</span>`,
@@ -446,7 +451,7 @@
               </div>
             </div>
             <div class="d">
-              <p class="dl-open" data-detail="${C.escHtml(s.id)}">${C.escHtml(s.description || '')}</p>
+              <p class="dl-open" data-detail="${C.escHtml(s.id)}">${C.escHtml(C.stripMarkdown(s.description || '').slice(0, 220))}${C.stripMarkdown(s.description || '').length > 220 ? '…' : ''}</p>
               <small>
                 ${C.escHtml(s.filename)} · ${size} · ${C.escHtml(s.platform || 'Windows')} · ${C.formatDate(s.updatedAt, state.lang)}
                 ${s.stopCommand ? `<br><span class="stop-note">Hinweis: ${C.escHtml(s.stopCommand)}</span>` : ''}

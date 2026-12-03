@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Schibsted+Grotesk:wght@400..700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="../styles.css?v=7">
+  <link rel="stylesheet" href="../styles.css?v=8">
 </head>
 <body>
   <header class="bar solid full" id="bar">
@@ -287,8 +287,13 @@
               </div>
 
               <div class="field">
-                <label for="fDesc">Beschreibung *</label>
-                <textarea id="fDesc" style="min-height:96px;font-family:var(--sans);" placeholder="Erklärung, Funktion und Hinweise für die Detail-Ansicht…"></textarea>
+                <div class="field-head">
+                  <label for="fDesc">Beschreibung * (.txt oder .md unterstützt)</label>
+                  <button type="button" class="field-upload-btn" id="descUploadBtn">.txt / .md hochladen</button>
+                  <input type="file" id="descFileInput" accept=".txt,.md,text/plain,text/markdown" hidden>
+                </div>
+                <textarea id="fDesc" style="min-height:112px;font-family:var(--sans);" placeholder="Beschreibung eingeben oder .txt / .md Datei hier hineinziehen…"></textarea>
+                <div id="descFileInfo" style="margin-top:6px;font-size:12.5px;color:var(--dim);" hidden></div>
               </div>
 
               <div class="field">
@@ -614,7 +619,7 @@
     <div class="lb-c" id="lbCounter">1 / 1</div>
   </div>
 
-  <script src="../core.js?v=7"></script>
-  <script src="admin.js?v=7"></script>
+  <script src="../core.js?v=8"></script>
+  <script src="admin.js?v=8"></script>
 </body>
 </html>
