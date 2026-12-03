@@ -15,7 +15,7 @@
   --ok: #68b88a;
   --serif: 'Fraunces', Georgia, serif;
   --sans: 'Schibsted Grotesk', system-ui, -apple-system, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
   --gut: clamp(16px, 4vw, 48px);
   --max: 1240px;
   --side: 268px;
@@ -276,7 +276,7 @@ svg {
   border-radius: 8px;
   border: 1px solid var(--line2);
   background: var(--bg2);
-  font: 500 12.5px/1 var(--mono);
+  font: 500 13.5px/1 var(--sans);
   color: var(--muted);
   white-space: nowrap;
   flex: none;
@@ -733,7 +733,7 @@ textarea {
   border: 1px solid var(--line2);
   background-color: var(--bg);
   color: var(--paper);
-  font: 14.5px var(--mono);
+  font: 15px/1.5 var(--sans);
   outline: 0;
   transition: border-color .2s, background-color .2s;
 }
@@ -1005,7 +1005,7 @@ textarea {
   border-radius: 10px;
   border: 1px solid rgba(var(--acc-rgb), .38);
   background: rgba(var(--acc-rgb), .08);
-  font: 13px var(--mono);
+  font: 13.5px var(--sans);
   color: var(--paper);
   margin-bottom: 14px;
 }
@@ -1294,7 +1294,7 @@ textarea {
 .dl .d small {
   display: block;
   margin-top: 8px;
-  font: 12.5px/1.6 var(--mono);
+  font: 13.5px/1.6 var(--sans);
   color: var(--dim);
 }
 
@@ -1770,7 +1770,7 @@ textarea {
 }
 
 .admin-banner-inner span {
-  font: 12.5px var(--mono);
+  font: 13.5px var(--sans);
   color: var(--muted);
 }
 
@@ -1864,7 +1864,7 @@ textarea {
 }
 
 .dropzone span {
-  font: 12.5px var(--mono);
+  font: 13.5px var(--sans);
   color: var(--dim);
 }
 
@@ -2048,7 +2048,7 @@ textarea {
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 4px;
-  font: 500 12.5px var(--mono);
+  font: 500 13.5px var(--sans);
   color: var(--paper);
 }
 
@@ -2080,7 +2080,7 @@ textarea {
 }
 
 .detail-meta {
-  font: 12.5px/1.6 var(--mono);
+  font: 13.5px/1.6 var(--sans);
   color: var(--dim);
   padding: 12px 14px;
   border-radius: 9px;
@@ -2245,7 +2245,7 @@ textarea {
 }
 
 .asr-meta {
-  font: 12px var(--mono);
+  font: 13px var(--sans);
   color: var(--dim);
 }
 
@@ -2324,7 +2324,7 @@ textarea {
 
 .version-list small {
   display: block;
-  font: 12px var(--mono);
+  font: 13px var(--sans);
   color: var(--dim);
 }
 
@@ -2334,7 +2334,7 @@ textarea {
 }
 
 .audit-log li {
-  font: 12.5px/1.5 var(--mono);
+  font: 14px/1.5 var(--sans);
   color: var(--muted);
 }
 
