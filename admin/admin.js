@@ -1,0 +1,1109 @@
+(() => {
+  'use strict';
+
+  const C = window.ToolsCore;
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  const state = {
+    authDoc: null,
+    session: null,
+    rawVaultKey: null,
+    vault: null,
+    localDirty: false,
+    pendingFile: null,
+    pendingShots: [],
+    previewScriptId: null,
+    adminSearch: '',
+    auditLog: [],
+    lbImages: [],
+    lbIndex: 0,
+  };
+
+  function applyAccent(accent) {
+    localStorage.setItem('tools_accent', accent);
+    if (accent === 'amber') document.documentElement.removeAttribute('data-accent');
+    else document.documentElement.setAttribute('data-accent', accent);
+    $$('#accentChoice button').forEach((b) => b.classList.toggle('on', b.dataset.accent === accent));
+  }
+
+  function setPreviewOpen(open) {
+    const modal = $('#previewModal');
+    modal.classList.toggle('open', open);
+    modal.setAttribute('aria-hidden', open ? 'false' : 'true');
+    document.body.classList.toggle('modal-open', open);
+  }
+
+  function openLightbox(images, index = 0) {
+    if (!images || !images.length) return;
+    state.lbImages = images;
+    state.lbIndex = Math.max(0, Math.min(index, images.length - 1));
+    updateLightbox();
+    const lb = $('#lightbox');
+    lb.classList.remove('zoom');
+    lb.classList.add('open');
+    lb.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeLightbox() {
+    const lb = $('#lightbox');
+    lb.classList.remove('open', 'zoom');
+    lb.setAttribute('aria-hidden', 'true');
+  }
+
+  function updateLightbox() {
+    const item = state.lbImages[state.lbIndex];
+    if (!item) return;
+    const img = $('#lbImg');
+    img.src = item.dataUrl;
+    img.alt = item.name || 'Screenshot';
+    const caption = item.name ? ` · ${item.name}` : '';
+    $('#lbCounter').textContent = `${state.lbIndex + 1} / ${state.lbImages.length}${caption}`;
+    $('#lbPrev').hidden = state.lbImages.length <= 1;
+    $('#lbNext').hidden = state.lbImages.length <= 1;
+  }
+
+  const TAB_TITLES = {
+    editor: 'Upload',
+    scripts: 'Skripte',
+    display: 'Display',
+    users: 'Accounts',
+    publish: 'Actions',
+  };
+
+  function switchTab(tab) {
+    const valid = new Set(['editor', 'scripts', 'display', 'users', 'publish']);
+    const target = valid.has(tab) ? tab : 'editor';
+    $$('.side-nav button[data-atab]').forEach((b) => b.classList.toggle('on', b.dataset.atab === target));
+    $$('.admin-pane[data-apane]').forEach((p) => p.classList.toggle('on', p.dataset.apane === target));
+    document.body.classList.remove('side-open');
+    document.title = `Labtoso Tools — ${TAB_TITLES[target]}`;
+    const url = new URL(location.href);
+    url.searchParams.set('tab', target);
+    if (target !== 'editor') url.searchParams.delete('edit');
+    history.replaceState(null, '', url);
+  }
+
+  async function logAudit(action) {
+    state.auditLog.unshift({ action, time: new Date().toISOString() });
+    state.auditLog = state.auditLog.slice(0, 30);
+    await C.idbPut(C.STORE_KV, state.auditLog, 'audit_log');
+    renderAuditLog();
+  }
+
+  function renderAuditLog() {
+    const ul = $('#auditLogList');
+    if (!ul) return;
+    if (!state.auditLog.length) {
+      ul.innerHTML = `<li><span>Keine Einträge</span><span>—</span></li>`;
+      return;
+    }
+    ul.innerHTML = state.auditLog
+      .map((a) => `<li><span>${C.escHtml(a.action)}</span><span>${C.formatDate(a.time)}</span></li>`)
+      .join('');
+  }
+
+  function updateSyncBanner() {
+    const banner = $('#syncBanner');
+    const txt = $('#syncStatusText');
+    const ver = state.vault?.vaultVersion || '1.1.0';
+    if (state.localDirty) {
+      banner.classList.add('unsynced');
+      txt.textContent = `v${ver} · Ungesicherte lokale Änderungen`;
+    } else {
+      banner.classList.remove('unsynced');
+      txt.textContent = `v${ver} · Synchronisiert`;
+    }
+    $('#sideScriptCount').textContent = String(state.vault?.scripts?.length || 0);
+    $('#sideUserCount').textContent = String(state.authDoc?.users?.length || 0);
+  }
+
+  function applyDisplayFields() {
+    const cfg = { ...C.DEFAULT_SITE_CONFIG, ...(state.vault?.siteConfig || {}) };
+    $('#dHero1').value = cfg.heroLine1;
+    $('#dHero2').value = cfg.heroLine2;
+    $('#dHeroAccent').value = cfg.heroAccent;
+    $('#dHeroLead').value = cfg.heroLead;
+    $('#dVaultTitle').value = cfg.vaultTitle;
+    $('#dVaultAccent').value = cfg.vaultAccent;
+    $('#dVaultSub').value = cfg.vaultSub;
+    $('#dAnnouncement').value = cfg.announcement || '';
+  }
+
+  function renderShotPreviews() {
+    const wrap = $('#shotPreviewList');
+    if (!state.pendingShots.length) {
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = state.pendingShots
+      .map(
+        (img, i) => `
+          <div class="shot-thumb-edit">
+            <img src="${img.dataUrl}" alt="${C.escHtml(img.name)}" data-open-shot="${i}" style="cursor:zoom-in;">
+            <button type="button" data-rm-shot="${i}" aria-label="Entfernen">✕</button>
+          </div>
+        `
+      )
+      .join('');
+  }
+
+  function updateEditorStats() {
+    const text = $('#fContent').value || '';
+    const lines = text ? text.split('\n').length : 0;
+    const bytes = new TextEncoder().encode(text).length;
+    $('#ceStats').textContent = `${lines} Zeilen · ${C.formatBytes(bytes)}`;
+  }
+
+  function updateLivePreview() {
+    const el = $('#livePreview');
+    const isBinary = Boolean(state.pendingFile?.isBinary);
+    const content = $('#fContent').value || '';
+    const title = $('#fTitle').value.trim() || 'Titel';
+    const badge = $('#fBadge').value.trim();
+    const cat = C.CAT_LABELS[$('#fCategory').value] || 'Sonstige';
+    const ver = $('#fVersion').value.trim() || '1.0.0';
+    const filename = $('#fFilename').value.trim() || 'datei.txt';
+    const platform = $('#fPlatform').value.trim() || 'Windows';
+    const desc = $('#fDesc').value.trim() || 'Beschreibung erscheint hier.';
+    const stop = $('#fStop').value.trim();
+    const allowCode = $('#fAllowCode').checked;
+    const size = C.formatBytes(isBinary ? state.pendingFile.size : new TextEncoder().encode(content).length);
+
+    const shotsHtml = state.pendingShots.length
+      ? `<div class="shot-strip">${state.pendingShots
+          .map((img, i) => `<button type="button" class="shot-thumb" data-open-shot="${i}"><img src="${img.dataUrl}" alt=""></button>`)
+          .join('')}</div>`
+      : '';
+
+    el.innerHTML = `
+      <div class="dl">
+        <div class="n">
+          <div class="n-top"><span>${C.escHtml(title)}</span></div>
+          <div class="n-top">
+            <span class="yours acc">${C.escHtml(cat)}</span>
+            <span class="yours">v${C.escHtml(ver)}</span>
+            ${badge ? `<span class="yours">${C.escHtml(badge)}</span>` : ''}
+            ${$('#fVisibility').value === 'admin' ? '<span class="yours hidden-badge">Nur Admin</span>' : ''}
+          </div>
+        </div>
+        <div class="d">
+          <p>${C.escHtml(desc)}</p>
+          <small>
+            ${C.escHtml(filename)} · ${size} · ${C.escHtml(platform)}
+            ${stop ? `<br><span class="stop-note">Hinweis: ${C.escHtml(stop)}</span>` : ''}
+          </small>
+          ${shotsHtml}
+        </div>
+        <div class="dl-actions">
+          ${allowCode && !isBinary ? '<button type="button" class="go sec-btn" disabled>Code</button>' : ''}
+          <button type="button" class="go primary-dl" disabled>Download</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderAdminScripts() {
+    const listEl = $('#adminScriptList');
+    const q = state.adminSearch.trim().toLowerCase();
+    const all = state.vault?.scripts || [];
+    const items = q
+      ? all.filter((s) => `${s.title} ${s.filename} ${s.description}`.toLowerCase().includes(q))
+      : all;
+
+    if (!items.length) {
+      listEl.innerHTML = `<div class="empty-state">Keine Skripte vorhanden.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map((s) => {
+        const cat = C.CAT_LABELS[s.category] || s.category;
+        const size = C.formatBytes(C.getScriptByteSize(s));
+        const shotCount = Array.isArray(s.screenshots) ? s.screenshots.length : 0;
+        return `
+          <div class="admin-script-row">
+            <div>
+              <div class="asr-title">
+                <span>${C.escHtml(s.title)}</span>
+                <span class="yours acc">${C.escHtml(cat)}</span>
+                <span class="yours">v${C.escHtml(s.version || '1.0.0')}</span>
+                ${s.visibility === 'admin' ? '<span class="yours hidden-badge">Nur Admin</span>' : ''}
+                ${s.allowCodeView ? '<span class="yours">Code sichtbar</span>' : ''}
+              </div>
+              <div class="asr-desc">${C.escHtml(s.description || '')}</div>
+              <div class="asr-meta">${C.escHtml(s.filename)} · ${size} · ${shotCount} Bilder · ${C.formatDate(s.updatedAt)}</div>
+            </div>
+            <div class="asr-btns">
+              <button type="button" data-act="up" data-id="${C.escHtml(s.id)}" title="Hoch">↑</button>
+              <button type="button" data-act="down" data-id="${C.escHtml(s.id)}" title="Runter">↓</button>
+              <button type="button" class="${s.pinned ? 'pinned-on' : ''}" data-act="pin" data-id="${C.escHtml(s.id)}" title="Anpinnen">★</button>
+              <button type="button" data-act="toggle-vis" data-id="${C.escHtml(s.id)}">${s.visibility === 'admin' ? 'Freigeben' : 'Verstecken'}</button>
+              ${!s.isBinary ? `<button type="button" data-act="toggle-code" data-id="${C.escHtml(s.id)}">${s.allowCodeView ? 'Code aus' : 'Code an'}</button>` : ''}
+              ${!s.isBinary ? `<button type="button" data-act="preview" data-id="${C.escHtml(s.id)}">Code</button>` : ''}
+              <button type="button" data-act="edit" data-id="${C.escHtml(s.id)}">Bearbeiten</button>
+              <button type="button" data-act="download" data-id="${C.escHtml(s.id)}">Download</button>
+              <button type="button" class="del-btn" data-act="delete" data-id="${C.escHtml(s.id)}">Löschen</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderUsersTable() {
+    const tbody = $('#userTableBody');
+    const select = $('#pwTargetUser');
+    if (!state.authDoc) return;
+
+    tbody.innerHTML = state.authDoc.users
+      .map((u) => {
+        const isSelf = u.username.toLowerCase() === state.session?.username?.toLowerCase();
+        const badge = u.role === 'admin' ? '<span class="yours acc">Admin</span>' : '<span class="yours">User</span>';
+        const act = isSelf
+          ? '<span style="color:var(--dim);font:12px var(--mono);">Aktiv</span>'
+          : `<button type="button" class="btn sm danger" data-del-user="${C.escHtml(u.username)}">Entfernen</button>`;
+        return `<tr><td><b>${C.escHtml(u.username)}</b></td><td>${badge}</td><td>${act}</td></tr>`;
+      })
+      .join('');
+
+    select.innerHTML = state.authDoc.users
+      .map((u) => `<option value="${C.escHtml(u.username)}">${C.escHtml(u.username)} (${u.role})</option>`)
+      .join('');
+  }
+
+  async function renderVersionHistory() {
+    const ul = $('#versionList');
+    const all = await C.idbGetAll(C.STORE_VERSIONS);
+    all.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    const top = all.slice(0, 12);
+
+    if (!top.length) {
+      ul.innerHTML = `<li><span style="color:var(--dim);">Noch keine Snapshots.</span></li>`;
+      return;
+    }
+
+    ul.innerHTML = top
+      .map(
+        (v) => `
+          <li>
+            <div>
+              <b>v${C.escHtml(v.version)}</b> · ${C.escHtml(v.reason)}
+              <small>${C.formatDate(v.createdAt)} · ${v.scriptCount} Skripte</small>
+            </div>
+            <button type="button" class="btn sm" data-restore="${C.escHtml(v.id)}">Restore</button>
+          </li>
+        `
+      )
+      .join('');
+  }
+
+  async function persistVault(reason) {
+    state.vault.updatedAt = new Date().toISOString();
+    state.vault.vaultVersion = C.bumpPatchVersion(state.vault.vaultVersion || '1.1.0');
+    const encDoc = await C.encryptVaultDoc(state.rawVaultKey, state.vault);
+    await C.idbPut(C.STORE_KV, encDoc, 'vault_override_enc');
+    await C.idbPut(C.STORE_KV, true, 'local_dirty');
+    state.localDirty = true;
+
+    await C.idbPut(C.STORE_VERSIONS, {
+      id: `v-${Date.now()}`,
+      version: state.vault.vaultVersion,
+      reason,
+      createdAt: state.vault.updatedAt,
+      scriptCount: state.vault.scripts.length,
+      encDoc,
+    });
+
+    await logAudit(reason);
+    updateSyncBanner();
+    renderAdminScripts();
+    await renderVersionHistory();
+  }
+
+  function resetUploadForm() {
+    $('#editScriptId').value = '';
+    $('#uploadFormHeading').textContent = 'Skript hochladen';
+    $('#saveScriptBtn').textContent = 'Lokal speichern';
+    $('#cancelEditBtn').hidden = true;
+    $('#uploadForm').reset();
+    $('#fVersion').value = '1.0.0';
+    $('#fPlatform').value = 'Windows';
+    $('#fAllowCode').checked = false;
+    $('#codeFieldWrap').hidden = false;
+    $('#dropTitle').textContent = 'Skript-Datei hier ablegen oder klicken';
+    $('#dropMeta').textContent = '.bat, .vbs, .cpp, .cs, .kt, .ps1, .py, .exe, .apk, .zip, .md …';
+    state.pendingFile = null;
+    state.pendingShots = [];
+    renderShotPreviews();
+    updateEditorStats();
+    updateLivePreview();
+  }
+
+  function loadIntoEditor(script) {
+    switchTab('editor');
+    $('#editScriptId').value = script.id;
+    $('#uploadFormHeading').textContent = `Bearbeiten: ${script.title}`;
+    $('#saveScriptBtn').textContent = 'Änderungen speichern';
+    $('#cancelEditBtn').hidden = false;
+    $('#fTitle').value = script.title || '';
+    $('#fBadge').value = script.badge || '';
+    $('#fFilename').value = script.filename || '';
+    $('#fCategory').value = script.category || 'other';
+    $('#fVersion').value = script.version || '1.0.0';
+    $('#fPlatform').value = script.platform || 'Windows';
+    $('#fVisibility').value = script.visibility || 'public';
+    $('#fPinned').checked = Boolean(script.pinned);
+    $('#fAllowCode').checked = Boolean(script.allowCodeView);
+    $('#fDesc').value = script.description || '';
+    $('#fStop').value = script.stopCommand || '';
+    $('#fReleaseMsg').value = `Update ${script.title} v${script.version || '1.0.0'}`;
+
+    state.pendingShots = Array.isArray(script.screenshots)
+      ? script.screenshots.map((x) => ({ ...x }))
+      : [];
+    renderShotPreviews();
+
+    if (script.isBinary) {
+      $('#codeFieldWrap').hidden = true;
+      $('#fContent').value = '';
+      state.pendingFile = {
+        isBinary: true,
+        mimeType: script.mimeType,
+        base64: script.contentBase64,
+        size: C.getScriptByteSize(script),
+      };
+      $('#dropTitle').textContent = `Geladen: ${script.filename}`;
+      $('#dropMeta').textContent = `${C.formatBytes(C.getScriptByteSize(script))} · Neue Datei ablegen zum Ersetzen`;
+    } else {
+      $('#codeFieldWrap').hidden = false;
+      $('#fContent').value = script.content || '';
+      state.pendingFile = null;
+      $('#dropTitle').textContent = 'Optional: Datei ablegen zum Ersetzen';
+      $('#dropMeta').textContent = `${script.filename} (${C.formatBytes(C.getScriptByteSize(script))})`;
+    }
+
+    updateEditorStats();
+    updateLivePreview();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function handlePickedScriptFile(file) {
+    if (!file) return;
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const textExts = new Set([
+      'bat', 'cmd', 'vbs', 'ps1', 'cpp', 'cc', 'c', 'h', 'hpp', 'cs', 'kt', 'kts',
+      'java', 'xml', 'json', 'md', 'txt', 'py', 'sh', 'js', 'ts', 'html', 'css', 'rc', 'ini', 'yml', 'yaml',
+    ]);
+    const isText = textExts.has(ext) || (file.type && file.type.startsWith('text/'));
+
+    if (!$('#fFilename').value) $('#fFilename').value = file.name;
+    if (!$('#fTitle').value) $('#fTitle').value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+    if (!$('#fReleaseMsg').value) $('#fReleaseMsg').value = `Release: ${file.name}`;
+
+    if (ext === 'bat' || ext === 'cmd' || ext === 'vbs') $('#fCategory').value = 'batch';
+    else if (ext === 'cpp' || ext === 'h' || ext === 'cs' || ext === 'exe') $('#fCategory').value = 'cpp';
+    else if (ext === 'kt' || ext === 'apk' || ext === 'xml') {
+      $('#fCategory').value = 'android';
+      $('#fPlatform').value = 'Android';
+    }
+
+    if (isText) {
+      const text = await file.text();
+      state.pendingFile = { isBinary: false, mimeType: file.type || 'text/plain', text, size: file.size };
+      $('#codeFieldWrap').hidden = false;
+      $('#fContent').value = text;
+    } else {
+      const buf = await file.arrayBuffer();
+      state.pendingFile = {
+        isBinary: true,
+        mimeType: file.type || 'application/octet-stream',
+        base64: C.bytesToB64(new Uint8Array(buf)),
+        size: file.size,
+      };
+      $('#codeFieldWrap').hidden = true;
+      $('#fContent').value = '';
+    }
+
+    $('#dropTitle').textContent = `Ausgewählt: ${file.name}`;
+    $('#dropMeta').textContent = `${C.formatBytes(file.size)} · ${isText ? 'Text' : 'Binärdatei'}`;
+    updateEditorStats();
+    updateLivePreview();
+  }
+
+  function compressImageToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Bild konnte nicht gelesen werden.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve({ name: file.name, dataUrl: reader.result });
+        img.onload = () => {
+          const maxW = 1600;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const out = canvas.toDataURL('image/webp', 0.86);
+          resolve({ name: file.name, dataUrl: out.startsWith('data:image/webp') ? out : canvas.toDataURL('image/jpeg', 0.86) });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handlePickedScreenshots(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+    for (const f of files) {
+      const shot = await compressImageToDataUrl(f);
+      state.pendingShots.push(shot);
+    }
+    renderShotPreviews();
+    updateLivePreview();
+  }
+
+  async function saveScriptFromForm() {
+    const okEl = $('#uploadSuccess');
+    const errEl = $('#uploadError');
+    okEl.hidden = true;
+    errEl.hidden = true;
+
+    const title = $('#fTitle').value.trim();
+    const filename = $('#fFilename').value.trim();
+    const description = $('#fDesc').value.trim();
+    if (!title || !filename || !description) {
+      errEl.textContent = 'Titel, Dateiname und Beschreibung ausfüllen.';
+      errEl.hidden = false;
+      return null;
+    }
+
+    const isBinary = Boolean(state.pendingFile?.isBinary);
+    const content = isBinary ? '' : $('#fContent').value;
+    if (!isBinary && !content.trim()) {
+      errEl.textContent = 'Datei auswählen oder Code eingeben.';
+      errEl.hidden = false;
+      return null;
+    }
+
+    const now = new Date().toISOString();
+    const editId = $('#editScriptId').value;
+
+    const record = {
+      id: editId || `scr-${Date.now()}`,
+      title,
+      badge: $('#fBadge').value.trim(),
+      filename,
+      category: $('#fCategory').value,
+      version: $('#fVersion').value.trim() || '1.0.0',
+      platform: $('#fPlatform').value.trim() || 'Windows',
+      visibility: $('#fVisibility').value,
+      pinned: Boolean($('#fPinned').checked),
+      allowCodeView: Boolean($('#fAllowCode').checked),
+      description,
+      stopCommand: $('#fStop').value.trim(),
+      screenshots: state.pendingShots.map((x) => ({ ...x })),
+      isBinary,
+      mimeType: state.pendingFile?.mimeType || 'text/plain',
+      size: isBinary ? state.pendingFile.size : new TextEncoder().encode(content).length,
+      uploadedBy: state.session.username,
+      updatedAt: now,
+    };
+
+    if (isBinary) record.contentBase64 = state.pendingFile.base64;
+    else record.content = content;
+
+    const customMsg = $('#fReleaseMsg').value.trim();
+
+    if (editId) {
+      const idx = state.vault.scripts.findIndex((s) => s.id === editId);
+      if (idx >= 0) {
+        record.createdAt = state.vault.scripts[idx].createdAt || now;
+        state.vault.scripts[idx] = record;
+      }
+      await persistVault(customMsg || `Update: ${title}`);
+      okEl.textContent = `„${title}“ gespeichert.`;
+    } else {
+      record.createdAt = now;
+      state.vault.scripts.unshift(record);
+      await persistVault(customMsg || `Release: ${title}`);
+      okEl.textContent = `„${title}“ hinzugefügt.`;
+    }
+
+    okEl.hidden = false;
+    resetUploadForm();
+    return customMsg || `Release: ${title} v${record.version}`;
+  }
+
+  function loadGhSettings() {
+    const repo = localStorage.getItem('tools_gh_repo');
+    const branch = localStorage.getItem('tools_gh_branch');
+    const token = localStorage.getItem('tools_gh_token');
+    if (repo) $('#ghRepo').value = repo;
+    if (branch) $('#ghBranch').value = branch;
+    if (token) $('#ghToken').value = token;
+  }
+
+  async function githubPutFile(repo, branch, token, path, contentStr, message) {
+    const apiBase = `https://api.github.com/repos/${repo}/contents/${path}`;
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+
+    let sha;
+    const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}`, { headers });
+    if (getRes.ok) {
+      const data = await getRes.json();
+      sha = data.sha;
+    } else if (getRes.status !== 404) {
+      throw new Error(`GitHub GET ${path} (${getRes.status})`);
+    }
+
+    const body = {
+      message,
+      content: C.bytesToB64(new TextEncoder().encode(contentStr)),
+      branch,
+    };
+    if (sha) body.sha = sha;
+
+    const putRes = await fetch(apiBase, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    if (!putRes.ok) {
+      const errJson = await putRes.json().catch(() => ({}));
+      throw new Error(errJson.message || `GitHub PUT ${path} (${putRes.status})`);
+    }
+    return putRes.json();
+  }
+
+  async function checkLatestActionRun() {
+    const repo = $('#ghRepo').value.trim() || 'Labtoso/Tools';
+    const token = $('#ghToken').value.trim() || localStorage.getItem('tools_gh_token') || '';
+    const headers = { Accept: 'application/vnd.github+json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=1`, { headers });
+      if (!res.ok) return;
+      const data = await res.json();
+      const run = data.workflow_runs?.[0];
+      if (!run) return;
+      $('#actionsBox').hidden = false;
+      $('#actionsLink').href = run.html_url || `https://github.com/${repo}/actions`;
+      const stateLabel = run.status === 'completed' ? (run.conclusion === 'success' ? 'Live deployed' : `Status: ${run.conclusion}`) : 'Deploy läuft…';
+      $('#actionsTitle').textContent = `${run.display_title || 'Release'} · ${stateLabel}`;
+      $('#actionsDetail').textContent = `${run.name} · ${C.formatDate(run.updated_at)}`;
+    } catch {
+      return;
+    }
+  }
+
+  async function pushToGitHub(explicitMessage) {
+    const repo = $('#ghRepo').value.trim() || 'Labtoso/Tools';
+    const branch = $('#ghBranch').value.trim() || 'main';
+    const token = $('#ghToken').value.trim() || localStorage.getItem('tools_gh_token') || '';
+    const commitMsg = (explicitMessage || $('#ghCommitMsg').value.trim() || `Release v${state.vault.vaultVersion}`).trim();
+    const ghOk = $('#ghOk');
+    const ghErr = $('#ghErr');
+    ghOk.hidden = true;
+    ghErr.hidden = true;
+
+    if (!token) {
+      switchTab('publish');
+      ghErr.textContent = 'Bitte zuerst einen GitHub Fine-Grained Token (Contents: Write) hinterlegen.';
+      ghErr.hidden = false;
+      return;
+    }
+
+    try {
+      const encVault = await C.encryptVaultDoc(state.rawVaultKey, state.vault);
+      await githubPutFile(
+        repo,
+        branch,
+        token,
+        'data/vault.enc.json',
+        JSON.stringify(encVault, null, 2) + '\n',
+        commitMsg
+      );
+
+      if (state.authDoc) {
+        await githubPutFile(
+          repo,
+          branch,
+          token,
+          'data/auth.json',
+          JSON.stringify(state.authDoc, null, 2) + '\n',
+          `${commitMsg} (auth)`
+        );
+      }
+
+      await C.idbPut(C.STORE_KV, false, 'local_dirty');
+      state.localDirty = false;
+      updateSyncBanner();
+      await logAudit(`Push: ${commitMsg}`);
+
+      $('#actionsBox').hidden = false;
+      $('#actionsLink').href = `https://github.com/${repo}/actions`;
+      $('#actionsTitle').textContent = `${commitMsg} · Deploy gestartet`;
+      $('#actionsDetail').textContent = `Gepusht auf ${repo} (${branch})`;
+      setTimeout(checkLatestActionRun, 4500);
+
+      ghOk.textContent = `Gepusht (${commitMsg}). GitHub Actions startet automatisch.`;
+      ghOk.hidden = false;
+    } catch (err) {
+      switchTab('publish');
+      ghErr.textContent = err.message || 'Push fehlgeschlagen.';
+      ghErr.hidden = false;
+    }
+  }
+
+  function logout() {
+    C.clearSessionCookie();
+    location.replace('../');
+  }
+
+  async function init() {
+    const storedAccent = C.applyStoredAccent();
+    applyAccent(storedAccent);
+
+    const saved = C.readSessionCookie();
+    if (!saved || saved.session.role !== 'admin') {
+      location.replace('../');
+      return;
+    }
+
+    try {
+      state.authDoc = await C.loadAuthDocument('../');
+      const { encDoc, localDirty } = await C.loadEncryptedVaultDocument('../');
+      const vault = await C.decryptVaultDoc(saved.rawVaultKey, encDoc);
+      if (!vault.siteConfig) vault.siteConfig = { ...C.DEFAULT_SITE_CONFIG };
+      if (!Array.isArray(vault.scripts)) vault.scripts = [];
+
+      state.session = saved.session;
+      state.rawVaultKey = saved.rawVaultKey;
+      state.vault = vault;
+      state.localDirty = localDirty;
+      state.auditLog = (await C.idbGet(C.STORE_KV, 'audit_log')) || [];
+    } catch {
+      C.clearSessionCookie();
+      location.replace('../');
+      return;
+    }
+
+    $('#rolePillText').textContent = `${state.session.username} · Admin`;
+    $('#adminShell').hidden = false;
+
+    const mq = window.matchMedia('(max-width: 1020px)');
+    const syncSideBtn = () => {
+      $('#sideToggle').style.display = mq.matches ? 'inline-flex' : 'none';
+    };
+    syncSideBtn();
+    mq.addEventListener('change', syncSideBtn);
+
+    $('#sideToggle').addEventListener('click', () => document.body.classList.toggle('side-open'));
+    $('#gear').addEventListener('click', () => document.body.classList.add('set-open'));
+    $('#closeSettings').addEventListener('click', () => document.body.classList.remove('set-open'));
+    $('#scrim').addEventListener('click', () => {
+      document.body.classList.remove('set-open', 'side-open');
+      setPreviewOpen(false);
+    });
+
+    $('#accentChoice').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-accent]');
+      if (btn) applyAccent(btn.dataset.accent);
+    });
+
+    $('#navLogoutBtn').addEventListener('click', logout);
+    $('#panelLogoutBtn').addEventListener('click', logout);
+
+    $$('.side-nav button[data-atab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.atab));
+    });
+
+    $('#newScriptShortcut').addEventListener('click', () => {
+      resetUploadForm();
+      switchTab('editor');
+    });
+
+    ['fTitle', 'fBadge', 'fFilename', 'fCategory', 'fVersion', 'fPlatform', 'fVisibility', 'fPinned', 'fAllowCode', 'fDesc', 'fStop', 'fContent'].forEach((id) => {
+      const el = $(`#${id}`);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        if (id === 'fContent') updateEditorStats();
+        updateLivePreview();
+      });
+      el.addEventListener('change', updateLivePreview);
+    });
+
+    $('#fContent').addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const el = e.target;
+        const start = el.selectionStart;
+        el.value = el.value.substring(0, start) + '  ' + el.value.substring(el.selectionEnd);
+        el.selectionStart = el.selectionEnd = start + 2;
+        updateEditorStats();
+      }
+    });
+
+    $('#bumpVersionBtn').addEventListener('click', () => {
+      $('#fVersion').value = C.bumpPatchVersion($('#fVersion').value.trim() || '1.0.0');
+      updateLivePreview();
+    });
+
+    $('#ceInsertTpl').addEventListener('click', () => {
+      const cat = $('#fCategory').value;
+      const tpls = {
+        batch: '@echo off\ntitle Labtoso Tool\ncolor 0a\necho Start...\npause\n',
+        cpp: '#include <windows.h>\n\nint WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {\n  return 0;\n}\n',
+        android: 'package de.labtoso.tool\n',
+        other: '# Tool\n',
+      };
+      $('#fContent').value = tpls[cat] || tpls.other;
+      updateEditorStats();
+      updateLivePreview();
+    });
+
+    $('#ceClear').addEventListener('click', () => {
+      $('#fContent').value = '';
+      updateEditorStats();
+      updateLivePreview();
+    });
+
+    const dz = $('#dropzone');
+    const fi = $('#fileInput');
+    dz.addEventListener('click', () => fi.click());
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dz.classList.remove('drag');
+      if (e.dataTransfer.files?.[0]) handlePickedScriptFile(e.dataTransfer.files[0]);
+    });
+    fi.addEventListener('change', () => {
+      if (fi.files?.[0]) handlePickedScriptFile(fi.files[0]);
+      fi.value = '';
+    });
+
+    const sdz = $('#shotDropzone');
+    const sfi = $('#shotInput');
+    sdz.addEventListener('click', () => sfi.click());
+    sdz.addEventListener('dragover', (e) => { e.preventDefault(); sdz.classList.add('drag'); });
+    sdz.addEventListener('dragleave', () => sdz.classList.remove('drag'));
+    sdz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      sdz.classList.remove('drag');
+      if (e.dataTransfer.files?.length) handlePickedScreenshots(e.dataTransfer.files);
+    });
+    sfi.addEventListener('change', () => {
+      if (sfi.files?.length) handlePickedScreenshots(sfi.files);
+      sfi.value = '';
+    });
+
+    $('#shotPreviewList').addEventListener('click', (e) => {
+      const rm = e.target.closest('button[data-rm-shot]');
+      if (rm) {
+        state.pendingShots.splice(Number(rm.dataset.rmShot), 1);
+        renderShotPreviews();
+        updateLivePreview();
+        return;
+      }
+      const open = e.target.closest('[data-open-shot]');
+      if (open) openLightbox(state.pendingShots, Number(open.dataset.openShot));
+    });
+
+    $('#livePreview').addEventListener('click', (e) => {
+      const open = e.target.closest('[data-open-shot]');
+      if (open) openLightbox(state.pendingShots, Number(open.dataset.openShot));
+    });
+
+    $('#uploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await saveScriptFromForm();
+    });
+
+    $('#saveAndPushBtn').addEventListener('click', async () => {
+      const msg = await saveScriptFromForm();
+      if (msg) await pushToGitHub(msg);
+    });
+
+    $('#cancelEditBtn').addEventListener('click', resetUploadForm);
+
+    $('#adminScriptSearch').addEventListener('input', (e) => {
+      state.adminSearch = e.target.value;
+      renderAdminScripts();
+    });
+
+    $('#adminScriptList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const idx = state.vault.scripts.findIndex((s) => s.id === btn.dataset.id);
+      if (idx < 0) return;
+      const script = state.vault.scripts[idx];
+      const act = btn.dataset.act;
+
+      if (act === 'download') {
+        C.downloadScript(script);
+      } else if (act === 'edit') {
+        loadIntoEditor(script);
+      } else if (act === 'preview' && !script.isBinary) {
+        state.previewScriptId = script.id;
+        $('#pmTitle').textContent = script.title;
+        $('#pmMeta').textContent = `${script.filename} · v${script.version || '1.0.0'}`;
+        $('#pmFilename').textContent = script.filename;
+        $('#pmCode').textContent = script.content || '';
+        $('#pmStop').textContent = script.stopCommand ? `Hinweis: ${script.stopCommand}` : '';
+        setPreviewOpen(true);
+      } else if (act === 'pin') {
+        script.pinned = !script.pinned;
+        await persistVault(`${script.pinned ? 'Angepinnt' : 'Entpinnt'}: ${script.title}`);
+      } else if (act === 'toggle-vis') {
+        script.visibility = script.visibility === 'admin' ? 'public' : 'admin';
+        await persistVault(`Sichtbarkeit (${script.visibility}): ${script.title}`);
+      } else if (act === 'toggle-code') {
+        script.allowCodeView = !script.allowCodeView;
+        await persistVault(`Code-Ansicht (${script.allowCodeView ? 'an' : 'aus'}): ${script.title}`);
+      } else if (act === 'up' && idx > 0) {
+        [state.vault.scripts[idx - 1], state.vault.scripts[idx]] = [state.vault.scripts[idx], state.vault.scripts[idx - 1]];
+        await persistVault(`Sortiert: ${script.title}`);
+      } else if (act === 'down' && idx < state.vault.scripts.length - 1) {
+        [state.vault.scripts[idx + 1], state.vault.scripts[idx]] = [state.vault.scripts[idx], state.vault.scripts[idx + 1]];
+        await persistVault(`Sortiert: ${script.title}`);
+      } else if (act === 'delete') {
+        if (!confirm(`„${script.title}“ wirklich löschen?`)) return;
+        state.vault.scripts.splice(idx, 1);
+        await persistVault(`Gelöscht: ${script.filename}`);
+      }
+    });
+
+    $('#displayForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      state.vault.siteConfig = {
+        heroLine1: $('#dHero1').value.trim() || C.DEFAULT_SITE_CONFIG.heroLine1,
+        heroLine2: $('#dHero2').value.trim() || C.DEFAULT_SITE_CONFIG.heroLine2,
+        heroAccent: $('#dHeroAccent').value.trim() || C.DEFAULT_SITE_CONFIG.heroAccent,
+        heroLead: $('#dHeroLead').value.trim() || C.DEFAULT_SITE_CONFIG.heroLead,
+        vaultTitle: $('#dVaultTitle').value.trim() || C.DEFAULT_SITE_CONFIG.vaultTitle,
+        vaultAccent: $('#dVaultAccent').value.trim() || C.DEFAULT_SITE_CONFIG.vaultAccent,
+        vaultSub: $('#dVaultSub').value.trim() || C.DEFAULT_SITE_CONFIG.vaultSub,
+        announcement: $('#dAnnouncement').value.trim(),
+      };
+      await persistVault('Display aktualisiert');
+      $('#displayOk').textContent = 'Gespeichert.';
+      $('#displayOk').hidden = false;
+    });
+
+    $('#resetDisplayBtn').addEventListener('click', async () => {
+      state.vault.siteConfig = { ...C.DEFAULT_SITE_CONFIG };
+      applyDisplayFields();
+      await persistVault('Display zurückgesetzt');
+      $('#displayOk').textContent = 'Standard wiederhergestellt.';
+      $('#displayOk').hidden = false;
+    });
+
+    $('#userTableBody').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-del-user]');
+      if (!btn) return;
+      const target = btn.dataset.delUser;
+      if (target.toLowerCase() === state.session.username.toLowerCase()) return;
+      if (!confirm(`Account „${target}“ entfernen?`)) return;
+      state.authDoc.users = state.authDoc.users.filter((u) => u.username !== target);
+      state.authDoc.updatedAt = new Date().toISOString();
+      await C.idbPut(C.STORE_KV, state.authDoc, 'auth_override');
+      await C.idbPut(C.STORE_KV, true, 'local_dirty');
+      state.localDirty = true;
+      updateSyncBanner();
+      renderUsersTable();
+      await logAudit(`Account entfernt: ${target}`);
+    });
+
+    $('#addUserForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ok = $('#addUserOk');
+      const err = $('#addUserErr');
+      ok.hidden = true;
+      err.hidden = true;
+
+      const uname = $('#newUsername').value.trim();
+      const role = $('#newUserRole').value;
+      const pw = $('#newUserPass').value;
+      if (!uname || pw.length < 8) {
+        err.textContent = 'Name erforderlich, Passwort mind. 8 Zeichen.';
+        err.hidden = false;
+        return;
+      }
+      if (state.authDoc.users.some((u) => u.username.toLowerCase() === uname.toLowerCase())) {
+        err.textContent = 'Benutzername existiert bereits.';
+        err.hidden = false;
+        return;
+      }
+
+      const wrapped = await C.wrapVaultKey(state.rawVaultKey, pw);
+      state.authDoc.users.push({ username: uname, role, displayName: uname, ...wrapped });
+      state.authDoc.updatedAt = new Date().toISOString();
+      await C.idbPut(C.STORE_KV, state.authDoc, 'auth_override');
+      await C.idbPut(C.STORE_KV, true, 'local_dirty');
+      state.localDirty = true;
+      updateSyncBanner();
+      renderUsersTable();
+      await logAudit(`Account angelegt: ${uname} (${role})`);
+      $('#addUserForm').reset();
+      ok.textContent = `Account „${uname}“ angelegt.`;
+      ok.hidden = false;
+    });
+
+    $('#updatePwBtn').addEventListener('click', async () => {
+      const target = $('#pwTargetUser').value;
+      const newPw = $('#pwNewVal').value;
+      const ok = $('#pwOk');
+      const err = $('#pwErr');
+      ok.hidden = true;
+      err.hidden = true;
+
+      if (newPw.length < 8) {
+        err.textContent = 'Mind. 8 Zeichen.';
+        err.hidden = false;
+        return;
+      }
+
+      const entry = state.authDoc.users.find((u) => u.username === target);
+      if (!entry) return;
+      Object.assign(entry, await C.wrapVaultKey(state.rawVaultKey, newPw));
+      state.authDoc.updatedAt = new Date().toISOString();
+      await C.idbPut(C.STORE_KV, state.authDoc, 'auth_override');
+      await C.idbPut(C.STORE_KV, true, 'local_dirty');
+      state.localDirty = true;
+      updateSyncBanner();
+      await logAudit(`Passwort geändert: ${target}`);
+      $('#pwNewVal').value = '';
+      ok.textContent = `Passwort für „${target}“ aktualisiert.`;
+      ok.hidden = false;
+    });
+
+    const exportVaultFn = async () => {
+      const enc = await C.encryptVaultDoc(state.rawVaultKey, state.vault);
+      C.triggerJsonDownload('vault.enc.json', enc);
+    };
+    $('#exportVaultBtn').addEventListener('click', exportVaultFn);
+    $('#exportVaultBtn2').addEventListener('click', exportVaultFn);
+    $('#exportAuthBtn').addEventListener('click', () => C.triggerJsonDownload('auth.json', state.authDoc));
+
+    $('#importVaultBtn').addEventListener('click', () => $('#importVaultFile').click());
+    $('#importVaultFile').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const enc = JSON.parse(await file.text());
+        const dec = await C.decryptVaultDoc(state.rawVaultKey, enc);
+        if (!Array.isArray(dec.scripts)) throw new Error();
+        state.vault = dec;
+        applyDisplayFields();
+        await persistVault(`Import: ${file.name}`);
+      } catch {
+        alert('Import fehlgeschlagen.');
+      }
+    });
+
+    $('#versionList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-restore]');
+      if (!btn) return;
+      const all = await C.idbGetAll(C.STORE_VERSIONS);
+      const snap = all.find((x) => x.id === btn.dataset.restore);
+      if (!snap) return;
+      try {
+        state.vault = await C.decryptVaultDoc(state.rawVaultKey, snap.encDoc);
+        await C.idbPut(C.STORE_KV, snap.encDoc, 'vault_override_enc');
+        await C.idbPut(C.STORE_KV, true, 'local_dirty');
+        state.localDirty = true;
+        applyDisplayFields();
+        renderAdminScripts();
+        updateSyncBanner();
+        await logAudit(`Restore: v${snap.version}`);
+      } catch {
+        alert('Restore fehlgeschlagen.');
+      }
+    });
+
+    $('#saveGhBtn').addEventListener('click', () => {
+      localStorage.setItem('tools_gh_repo', $('#ghRepo').value.trim() || 'Labtoso/Tools');
+      localStorage.setItem('tools_gh_branch', $('#ghBranch').value.trim() || 'main');
+      localStorage.setItem('tools_gh_token', $('#ghToken').value.trim());
+      $('#ghOk').textContent = 'Token lokal gespeichert.';
+      $('#ghOk').hidden = false;
+      $('#ghErr').hidden = true;
+    });
+
+    $('#pushGhBtn').addEventListener('click', () => pushToGitHub());
+    $('#quickPushBtn').addEventListener('click', () => pushToGitHub());
+    $('#refreshActionsBtn').addEventListener('click', checkLatestActionRun);
+
+    $('#closePreview').addEventListener('click', () => setPreviewOpen(false));
+    $('#pmCopyBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText($('#pmCode').textContent || '');
+      $('#pmCopyBtn').textContent = 'Kopiert';
+      setTimeout(() => ($('#pmCopyBtn').textContent = 'Kopieren'), 1500);
+    });
+    $('#pmDownloadBtn').addEventListener('click', () => {
+      const s = state.vault?.scripts.find((x) => x.id === state.previewScriptId);
+      if (s) C.downloadScript(s);
+    });
+
+    $('#lbClose').addEventListener('click', closeLightbox);
+    $('#lbPrev').addEventListener('click', () => {
+      state.lbIndex = (state.lbIndex - 1 + state.lbImages.length) % state.lbImages.length;
+      $('#lightbox').classList.remove('zoom');
+      updateLightbox();
+    });
+    $('#lbNext').addEventListener('click', () => {
+      state.lbIndex = (state.lbIndex + 1) % state.lbImages.length;
+      $('#lightbox').classList.remove('zoom');
+      updateLightbox();
+    });
+    $('#lbImg').addEventListener('click', () => $('#lightbox').classList.toggle('zoom'));
+    $('#lightbox').addEventListener('click', (e) => {
+      if (e.target === $('#lightbox') || e.target === $('.lb-stage')) closeLightbox();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if ($('#lightbox').classList.contains('open')) {
+        if (e.key === 'Escape') closeLightbox();
+        else if (e.key === 'ArrowLeft' && state.lbImages.length > 1) $('#lbPrev').click();
+        else if (e.key === 'ArrowRight' && state.lbImages.length > 1) $('#lbNext').click();
+        return;
+      }
+      if (e.key === 'Escape') {
+        document.body.classList.remove('set-open', 'side-open');
+        setPreviewOpen(false);
+      }
+    });
+
+    loadGhSettings();
+    applyDisplayFields();
+    renderAdminScripts();
+    renderUsersTable();
+    renderAuditLog();
+    updateSyncBanner();
+    updateEditorStats();
+    updateLivePreview();
+    await renderVersionHistory();
+
+    const params = new URLSearchParams(location.search);
+    const editId = params.get('edit');
+    if (editId) {
+      const target = state.vault.scripts.find((s) => s.id === editId);
+      if (target) loadIntoEditor(target);
+    } else if (params.get('tab')) {
+      switchTab(params.get('tab'));
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
