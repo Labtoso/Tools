@@ -326,10 +326,11 @@
       .map((u) => {
         const isSelf = u.username.toLowerCase() === state.session?.username?.toLowerCase();
         const badge = u.role === 'admin' ? '<span class="yours acc">Admin</span>' : '<span class="yours">User</span>';
+        const otpBadge = u.mustChangePassword ? ' <span class="yours hidden-badge">Einmal-PW</span>' : '';
         const act = isSelf
           ? '<span style="color:var(--dim);font:13px var(--sans);">Aktiv</span>'
           : `<button type="button" class="btn sm danger" data-del-user="${C.escHtml(u.username)}">Entfernen</button>`;
-        return `<tr><td><b>${C.escHtml(u.username)}</b></td><td>${badge}</td><td>${act}</td></tr>`;
+        return `<tr><td><b>${C.escHtml(u.username)}</b>${otpBadge}</td><td>${badge}</td><td>${act}</td></tr>`;
       })
       .join('');
 
@@ -1465,6 +1466,12 @@
       await logAudit(`Account entfernt: ${target}`);
     });
 
+    $('#genOtpBtn').addEventListener('click', () => {
+      const otp = C.generateOneTimePassword();
+      $('#newUserPass').value = otp;
+      $('#newUserOneTime').checked = true;
+    });
+
     $('#addUserForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const ok = $('#addUserOk');
@@ -1475,6 +1482,7 @@
       const uname = $('#newUsername').value.trim();
       const role = $('#newUserRole').value;
       const pw = $('#newUserPass').value;
+      const isOneTime = Boolean($('#newUserOneTime').checked);
       if (!uname || pw.length < 8) {
         err.textContent = 'Name erforderlich, Passwort mind. 8 Zeichen.';
         err.hidden = false;
@@ -1487,18 +1495,128 @@
       }
 
       const wrapped = await C.wrapVaultKey(state.rawVaultKey, pw);
-      state.authDoc.users.push({ username: uname, role, displayName: uname, ...wrapped });
+      const newUser = {
+        username: uname,
+        role,
+        displayName: uname,
+        mustChangePassword: isOneTime,
+        ...wrapped,
+      };
+      if (role === 'admin' && state.preconfiguredGhToken) {
+        newUser.encGhToken = await C.encryptSecretWithPassword(state.preconfiguredGhToken, pw);
+      }
+      state.authDoc.users.push(newUser);
       state.authDoc.updatedAt = new Date().toISOString();
       await C.idbPut(C.STORE_KV, state.authDoc, 'auth_override');
       await C.idbPut(C.STORE_KV, true, 'local_dirty');
       state.localDirty = true;
       updateSyncBanner();
       renderUsersTable();
-      await logAudit(`Account angelegt: ${uname} (${role})`);
+      await logAudit(`Account angelegt: ${uname} (${role}${isOneTime ? ', Einmal-PW' : ''})`);
       $('#addUserForm').reset();
-      ok.textContent = `Account „${uname}“ angelegt.`;
+      C.syncAllSelects();
+      ok.innerHTML = isOneTime
+        ? `Account „${C.escHtml(uname)}“ angelegt (Einmal-PW: <b>${C.escHtml(pw)}</b>) — noch auf GitHub pushen.`
+        : `Account „${C.escHtml(uname)}“ angelegt.`;
       ok.hidden = false;
     });
+
+    $('#genInviteBtn').addEventListener('click', async () => {
+      const token = await C.createInviteToken(state.rawVaultKey, {
+        role: $('#invRole').value,
+        expiresHours: Number($('#invExpiry').value) || 0,
+        preUser: $('#invPreUser').value.trim(),
+        pin: $('#invPin').value.trim(),
+      });
+      const baseUrl = new URL('../', location.href).href.replace(/#.*$/, '');
+      const fullUrl = `${baseUrl}#invite=${token}`;
+      $('#invResultUrl').value = fullUrl;
+      $('#invResultWrap').hidden = false;
+      $('#copyInviteBtn').hidden = false;
+      try {
+        await navigator.clipboard.writeText(fullUrl);
+        $('#copyInviteBtn').textContent = 'Kopiert';
+        setTimeout(() => ($('#copyInviteBtn').textContent = 'Link kopieren'), 1600);
+      } catch {
+        $('#copyInviteBtn').textContent = 'Link kopieren';
+      }
+      await logAudit(`Einladungs-Link erstellt (${$('#invRole').value})`);
+    });
+
+    $('#copyInviteBtn').addEventListener('click', async () => {
+      const val = $('#invResultUrl').value;
+      if (!val) return;
+      await navigator.clipboard.writeText(val);
+      $('#copyInviteBtn').textContent = 'Kopiert';
+      setTimeout(() => ($('#copyInviteBtn').textContent = 'Link kopieren'), 1500);
+    });
+
+    $('#syncCodeInput').addEventListener('input', () => {
+      const raw = $('#syncCodeInput').value.trim();
+      const prev = $('#syncCodePreview');
+      if (!raw) {
+        prev.hidden = true;
+        return;
+      }
+      try {
+        const parsed = C.parseSyncCode(raw);
+        const exists = state.authDoc.users.some((u) => u.username.toLowerCase() === parsed.username.toLowerCase());
+        prev.textContent = exists
+          ? `Passwort-Update für „${parsed.username}“ (${parsed.role}) · Einmal-PW wird deaktiviert`
+          : `Neuer Account: „${parsed.username}“ (${parsed.role})`;
+        prev.style.color = 'var(--accent)';
+        prev.hidden = false;
+      } catch (err) {
+        prev.textContent = err.message;
+        prev.style.color = 'var(--bad)';
+        prev.hidden = false;
+      }
+    });
+
+    async function applySyncCode(andPush = false) {
+      const ok = $('#syncCodeOk');
+      const err = $('#syncCodeErr');
+      ok.hidden = true;
+      err.hidden = true;
+      try {
+        const parsed = C.parseSyncCode($('#syncCodeInput').value);
+        const existingIdx = state.authDoc.users.findIndex(
+          (u) => u.username.toLowerCase() === parsed.username.toLowerCase()
+        );
+        if (existingIdx >= 0) {
+          const prevUser = state.authDoc.users[existingIdx];
+          state.authDoc.users[existingIdx] = {
+            ...prevUser,
+            salt: parsed.salt,
+            iv: parsed.iv,
+            iterations: parsed.iterations,
+            wrappedKey: parsed.wrappedKey,
+            mustChangePassword: false,
+          };
+          await logAudit(`Sync-Code übernommen (Passwort): ${prevUser.username}`);
+        } else {
+          state.authDoc.users.push(parsed);
+          await logAudit(`Sync-Code übernommen (Neu): ${parsed.username} (${parsed.role})`);
+        }
+        state.authDoc.updatedAt = new Date().toISOString();
+        await C.idbPut(C.STORE_KV, state.authDoc, 'auth_override');
+        await C.idbPut(C.STORE_KV, true, 'local_dirty');
+        state.localDirty = true;
+        updateSyncBanner();
+        renderUsersTable();
+        $('#syncCodeInput').value = '';
+        $('#syncCodePreview').hidden = true;
+        ok.textContent = `Account „${parsed.username}“ übernommen.`;
+        ok.hidden = false;
+        if (andPush) await pushToGitHub(`Sync account: ${parsed.username}`);
+      } catch (e) {
+        err.textContent = e.message || 'Ungültiger Sync-Code.';
+        err.hidden = false;
+      }
+    }
+
+    $('#applySyncCodeBtn').addEventListener('click', () => applySyncCode(false));
+    $('#applyAndPushSyncBtn').addEventListener('click', () => applySyncCode(true));
 
     $('#updatePwBtn').addEventListener('click', async () => {
       const target = $('#pwTargetUser').value;
@@ -1517,6 +1635,7 @@
       const entry = state.authDoc.users.find((u) => u.username === target);
       if (!entry) return;
       Object.assign(entry, await C.wrapVaultKey(state.rawVaultKey, newPw));
+      entry.mustChangePassword = false;
       if (entry.role === 'admin' && state.preconfiguredGhToken) {
         entry.encGhToken = await C.encryptSecretWithPassword(state.preconfiguredGhToken, newPw);
       }

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Schibsted+Grotesk:wght@400..700&display=swap">
-  <link rel="stylesheet" href="../styles.css?v=14">
+  <link rel="stylesheet" href="../styles.css?v=15">
 </head>
 <body>
   <header class="bar solid full" id="bar">
@@ -130,10 +130,9 @@
       <section class="admin-pane on" data-apane="editor">
         <div class="admin-head">
           <div>
-            <h1 id="uploadFormHeading">Skript hochladen</h1>
-            <p>Datei laden, Titel &amp; Beschreibung festlegen, Screenshots anhängen und veröffentlichen.</p>
+            <h1 id="uploadFormHeading">Upload</h1>
           </div>
-          <button class="btn sm" type="button" id="cancelEditBtn" hidden>Neues Skript</button>
+          <button class="btn sm" type="button" id="cancelEditBtn" hidden>Neu</button>
         </div>
 
         <div class="admin-grid">
@@ -385,8 +384,7 @@
           </div>
 
           <div class="admin-card sticky-preview">
-            <h3>Live-Vorschau</h3>
-            <p class="card-sub">Darstellung im Download-Bereich.</p>
+            <h3>Vorschau</h3>
             <div class="live-preview-shell" id="livePreview"></div>
           </div>
         </div>
@@ -395,8 +393,7 @@
       <section class="admin-pane" data-apane="scripts">
         <div class="admin-head">
           <div>
-            <h1>Skripte verwalten</h1>
-            <p>Sortieren, anpinnen, Code-Freigabe steuern, bearbeiten oder löschen.</p>
+            <h1>Skripte</h1>
           </div>
           <div class="dl-actions">
             <div class="search-box" style="width:260px;">
@@ -404,9 +401,9 @@
                 <circle cx="11" cy="11" r="8"/>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"/>
               </svg>
-              <input id="adminScriptSearch" type="search" placeholder="Skript suchen…">
+              <input id="adminScriptSearch" type="search" placeholder="Suchen…">
             </div>
-            <button class="btn sm solid" type="button" id="newScriptShortcut">+ Neues Skript</button>
+            <button class="btn sm solid" type="button" id="newScriptShortcut">+ Neu</button>
           </div>
         </div>
 
@@ -419,7 +416,6 @@
         <div class="admin-head">
           <div>
             <h1>Website-Editor</h1>
-            <p>Bereich ist aktuell gesperrt.</p>
           </div>
         </div>
 
@@ -430,9 +426,9 @@
               <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
             </svg>
           </div>
-          <h2>Website-Editor ist deaktiviert</h2>
-          <p>Dieser Bereich wurde bewusst gesperrt und kann derzeit nicht geöffnet oder bearbeitet werden.</p>
-          <button class="btn sm" type="button" id="backFromLockedBtn">Zurück zum Upload &amp; Editor</button>
+          <h2>Gesperrt</h2>
+          <p>Dieser Bereich ist deaktiviert.</p>
+          <button class="btn sm" type="button" id="backFromLockedBtn">Zurück</button>
         </div>
       </section>
 
@@ -440,7 +436,6 @@
         <div class="admin-head">
           <div>
             <h1>Accounts</h1>
-            <p>Zugänge und Passwörter verwalten.</p>
           </div>
         </div>
 
@@ -496,12 +491,73 @@
                 </div>
                 <div class="field">
                   <label for="newUserPass">Passwort</label>
-                  <input id="newUserPass" type="password" placeholder="Mind. 8 Zeichen" required>
+                  <div class="inline-input-btn">
+                    <input id="newUserPass" type="text" placeholder="Mind. 8 Zeichen" required autocomplete="new-password">
+                    <button type="button" class="btn sm" id="genOtpBtn">Einmal-PW</button>
+                  </div>
                 </div>
+                <label class="check-row" style="margin:0 0 14px;">
+                  <input id="newUserOneTime" type="checkbox">
+                  <span>Einmalpasswort (muss beim ersten Login geändert werden)</span>
+                </label>
                 <button class="btn sm solid" type="submit">Hinzufügen</button>
                 <div class="form-ok" id="addUserOk" hidden></div>
                 <div class="form-err" id="addUserErr" hidden></div>
               </form>
+            </div>
+
+            <div class="admin-card">
+              <h3>Einladungs-Link</h3>
+              <div class="form-2col">
+                <div class="field">
+                  <label for="invRole">Rolle</label>
+                  <select id="invRole">
+                    <option value="user">User</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="invExpiry">Gültigkeit</label>
+                  <select id="invExpiry">
+                    <option value="24">24 Stunden</option>
+                    <option value="168" selected>7 Tage</option>
+                    <option value="720">30 Tage</option>
+                    <option value="0">Unbegrenzt</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-2col">
+                <div class="field">
+                  <label for="invPreUser">Benutzername (optional)</label>
+                  <input id="invPreUser" type="text" placeholder="Leer = selbst wählen">
+                </div>
+                <div class="field">
+                  <label for="invPin">Einmal-Code (optional)</label>
+                  <input id="invPin" type="text" placeholder="Optionaler PIN">
+                </div>
+              </div>
+              <div class="admin-actions" style="margin-top:4px;">
+                <button class="btn sm solid" type="button" id="genInviteBtn">Link erstellen</button>
+                <button class="btn sm" type="button" id="copyInviteBtn" hidden>Link kopieren</button>
+              </div>
+              <div class="field" id="invResultWrap" style="margin-top:12px;margin-bottom:0;" hidden>
+                <input id="invResultUrl" type="text" readonly>
+              </div>
+            </div>
+
+            <div class="admin-card">
+              <h3>Sync-Code übernehmen</h3>
+              <div class="field" style="margin-bottom:10px;">
+                <label for="syncCodeInput">Code von neuem Account oder Passwortwechsel</label>
+                <textarea id="syncCodeInput" style="min-height:74px;" placeholder="lbt-sync:..."></textarea>
+              </div>
+              <div id="syncCodePreview" style="font-size:13.5px;color:var(--muted);margin-bottom:10px;" hidden></div>
+              <div class="admin-actions" style="margin-top:0;">
+                <button class="btn sm solid" type="button" id="applySyncCodeBtn">Übernehmen</button>
+                <button class="btn sm accent-btn" type="button" id="applyAndPushSyncBtn">Übernehmen &amp; pushen</button>
+              </div>
+              <div class="form-ok" id="syncCodeOk" hidden></div>
+              <div class="form-err" id="syncCodeErr" hidden></div>
             </div>
 
             <div class="admin-card">
@@ -515,16 +571,14 @@
       <section class="admin-pane" data-apane="publish">
         <div class="admin-head">
           <div>
-            <h1>GitHub Actions &amp; Versionen</h1>
-            <p>Release-Kommentar festlegen, pushen und Workflow direkt auf GitHub prüfen.</p>
+            <h1>GitHub Actions</h1>
           </div>
           <a class="btn sm" href="https://github.com/Labtoso/Tools/actions" target="_blank" rel="noopener">GitHub Actions öffnen ↗</a>
         </div>
 
         <div class="admin-grid even">
           <div class="admin-card">
-            <h3>GitHub Release-Push</h3>
-            <p class="card-sub">Wähle den vorkonfigurierten verschlüsselten Schlüssel oder hinterlege lokal einen eigenen.</p>
+            <h3>Release-Push</h3>
             <div class="form-2col">
               <div class="field">
                 <label for="ghRepo">Repository</label>
@@ -571,8 +625,7 @@
           </div>
 
           <div class="admin-card">
-            <h3>Lokale Snapshots</h3>
-            <p class="card-sub">Jede Änderung legt automatisch einen Wiederherstellungspunkt an.</p>
+            <h3>Snapshots</h3>
             <ul class="version-list" id="versionList"></ul>
           </div>
         </div>
@@ -664,7 +717,7 @@
     <div class="lb-c" id="lbCounter">1 / 1</div>
   </div>
 
-  <script src="../core.js?v=14"></script>
-  <script src="admin.js?v=14"></script>
+  <script src="../core.js?v=15"></script>
+  <script src="admin.js?v=15"></script>
 </body>
 </html>

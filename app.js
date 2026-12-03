@@ -17,6 +17,8 @@
     lbIndex: 0,
     lang: localStorage.getItem('tools_lang') || 'de',
     accent: 'amber',
+    pendingInvite: null,
+    pendingForcePw: null,
   };
 
   const I18N = {
@@ -28,16 +30,14 @@
       navUpload: 'Upload',
       navLogout: 'Abmelden',
       gateTitle1: 'Labtoso Tools.',
-      gateTitle2: 'Nur mit Login.',
-      gateLead: 'Tools und Skripte für <b>Windows</b> und <b>Android</b>. Anmeldung erforderlich.',
+      gateLead: 'tools.labtoso.de',
       gateCardTitle: 'Anmelden',
-      gateCardSub: 'Zugangsdaten eingeben, um fortzufahren.',
       labelUser: 'Benutzername',
       labelPass: 'Passwort',
       labelRemember: 'Angemeldet bleiben (30 Tage)',
       btnLogin: 'Anmelden',
-      heroCtaScripts: 'Zu den Skripten',
-      heroCtaAdmin: 'Admin öffnen',
+      heroCtaScripts: 'Downloads',
+      heroCtaAdmin: 'Admin',
       scriptsLab: 'Downloads',
       setTitle: 'Einstellungen',
       setLang: 'Sprache',
@@ -51,16 +51,14 @@
       navUpload: 'Upload',
       navLogout: 'Sign out',
       gateTitle1: 'Labtoso Tools.',
-      gateTitle2: 'Login required.',
-      gateLead: 'Tools and scripts for <b>Windows</b> and <b>Android</b>. Sign in to continue.',
+      gateLead: 'tools.labtoso.de',
       gateCardTitle: 'Sign in',
-      gateCardSub: 'Enter your credentials to continue.',
       labelUser: 'Username',
       labelPass: 'Password',
       labelRemember: 'Stay signed in (30 days)',
       btnLogin: 'Sign in',
-      heroCtaScripts: 'Open scripts',
-      heroCtaAdmin: 'Open Admin',
+      heroCtaScripts: 'Downloads',
+      heroCtaAdmin: 'Admin',
       scriptsLab: 'Downloads',
       setTitle: 'Settings',
       setLang: 'Language',
@@ -93,8 +91,35 @@
   }
 
   function syncModalBodyState() {
-    const anyOpen = $('#previewModal').classList.contains('open');
+    const anyOpen =
+      $('#previewModal').classList.contains('open') ||
+      $('#forcePwModal').classList.contains('open') ||
+      $('#syncCodeModal').classList.contains('open');
     document.body.classList.toggle('modal-open', anyOpen);
+  }
+
+  function setForcePwOpen(open) {
+    const modal = $('#forcePwModal');
+    modal.classList.toggle('open', open);
+    modal.setAttribute('aria-hidden', open ? 'false' : 'true');
+    syncModalBodyState();
+  }
+
+  function openSyncCodeModal(title, desc, code) {
+    $('#syncModalTitle').textContent = title;
+    $('#syncModalDesc').textContent = desc;
+    $('#syncCodeOut').value = code;
+    const modal = $('#syncCodeModal');
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    syncModalBodyState();
+  }
+
+  function closeSyncCodeModal() {
+    const modal = $('#syncCodeModal');
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    syncModalBodyState();
   }
 
   function setPreviewOpen(open) {
@@ -150,13 +175,9 @@
 
   function applySiteConfig() {
     const cfg = { ...C.DEFAULT_SITE_CONFIG, ...(state.vault?.siteConfig || {}) };
-    $('#heroLine1').textContent = cfg.heroLine1;
-    $('#heroLine2').textContent = cfg.heroLine2;
-    $('#heroAccent').textContent = cfg.heroAccent;
-    $('#heroLeadText').textContent = cfg.heroLead;
-    $('#vaultTitle').textContent = cfg.vaultTitle;
-    $('#vaultAccent').textContent = cfg.vaultAccent;
-    $('#vaultSub').textContent = cfg.vaultSub;
+    $('#heroLine1').textContent = 'Labtoso Tools.';
+    $('#heroLeadText').textContent = 'Windows & Android';
+    $('#vaultTitle').textContent = 'Downloads';
 
     const ann = (cfg.announcement || '').trim();
     $('#announcementBar').hidden = !ann;
@@ -588,9 +609,52 @@
   }
 
   async function handleLogin(username, password, remember) {
-    const { session, rawVaultKey, ghToken } = await C.authenticate('', username, password);
+    const { session, rawVaultKey, ghToken, authSalt } = await C.authenticate('', username, password);
+    if (session.mustChangePassword) {
+      state.pendingForcePw = { session, rawVaultKey, ghToken, authSalt, remember };
+      $('#forcePw1').value = '';
+      $('#forcePw2').value = '';
+      $('#forcePwErr').hidden = true;
+      setForcePwOpen(true);
+      setTimeout(() => $('#forcePw1').focus(), 40);
+      return;
+    }
     await unlockVault(session, rawVaultKey);
     C.saveSessionCookie(session, rawVaultKey, remember, ghToken);
+  }
+
+  function showInviteFormIfPresent() {
+    const m = location.hash.match(/^#invite=(.+)$/);
+    if (!m) return false;
+    const errEl = $('#loginError');
+    try {
+      const parsed = C.parseInviteToken(decodeURIComponent(m[1]));
+      state.pendingInvite = parsed;
+      if (state.session) {
+        $('#appShell').hidden = true;
+        $('#loginGate').hidden = false;
+      }
+      $('#loginForm').hidden = true;
+      $('#inviteForm').hidden = false;
+      $('#inviteError').hidden = true;
+      $('#inviteUser').value = parsed.preUser || '';
+      $('#inviteUser').readOnly = Boolean(parsed.preUser);
+      $('#invitePinWrap').hidden = !parsed.needsPin;
+      $('#invitePin').required = Boolean(parsed.needsPin);
+      $('#invitePin').value = '';
+      $('#invitePass').value = '';
+      $('#invitePass2').value = '';
+      const roleLabel = parsed.role === 'admin' ? 'Admin' : 'User';
+      const expText = parsed.expiresAt ? ` · Gültig bis ${C.formatDate(new Date(parsed.expiresAt).toISOString(), state.lang)}` : '';
+      $('#inviteSub').textContent = `Rolle: ${roleLabel}${expText}`;
+      document.title = 'Labtoso Tools — Account erstellen';
+      return true;
+    } catch (err) {
+      errEl.textContent = err.message || 'Ungültiger Einladungs-Link.';
+      errEl.hidden = false;
+      history.replaceState(null, '', location.pathname + location.search);
+      return false;
+    }
   }
 
   async function switchAccount(entry, remember) {
@@ -832,7 +896,144 @@
       }
     });
 
-    await tryRestoreFromCookie();
+    $('#inviteCancelBtn').addEventListener('click', () => {
+      state.pendingInvite = null;
+      $('#inviteForm').hidden = true;
+      $('#loginForm').hidden = false;
+      history.replaceState(null, '', location.pathname + location.search);
+      if (state.session) {
+        $('#loginGate').hidden = true;
+        $('#appShell').hidden = false;
+        document.title = 'Labtoso Tools — Downloads';
+      }
+    });
+
+    $('#inviteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('#inviteError');
+      const btn = $('#inviteSubmit');
+      errEl.hidden = true;
+      const parsed = state.pendingInvite;
+      if (!parsed) return;
+
+      const uname = $('#inviteUser').value.trim();
+      const pw1 = $('#invitePass').value;
+      const pw2 = $('#invitePass2').value;
+      const pin = $('#invitePin').value.trim();
+      if (!uname || pw1.length < 8) {
+        errEl.textContent = 'Benutzername erforderlich, Passwort mind. 8 Zeichen.';
+        errEl.hidden = false;
+        return;
+      }
+      if (pw1 !== pw2) {
+        errEl.textContent = 'Passwörter stimmen nicht überein.';
+        errEl.hidden = false;
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '…';
+      try {
+        const rawVaultKey = await C.redeemInviteToken(parsed, pin);
+        const wrapped = await C.wrapVaultKey(rawVaultKey, pw1);
+        const session = { username: uname, role: parsed.role, displayName: uname, mustChangePassword: false };
+        C.saveLocalAccount({
+          username: uname,
+          role: parsed.role,
+          displayName: uname,
+          mustChangePassword: false,
+          ...wrapped,
+        });
+        const syncCode = C.createSyncCode({ username: uname, role: parsed.role, displayName: uname, wrapped });
+        state.pendingInvite = null;
+        $('#inviteForm').hidden = true;
+        $('#loginForm').hidden = false;
+        history.replaceState(null, '', location.pathname + location.search);
+        await unlockVault(session, rawVaultKey);
+        C.saveSessionCookie(session, rawVaultKey, true, '');
+        openSyncCodeModal(
+          `Account „${uname}“ erstellt`,
+          'Dein Account ist in diesem Browser sofort aktiv. Für andere Geräte sende diesen Code an den Admin:',
+          syncCode
+        );
+      } catch (err) {
+        errEl.textContent = err.message || 'Account konnte nicht erstellt werden.';
+        errEl.hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Account erstellen';
+      }
+    });
+
+    $('#forcePwForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('#forcePwErr');
+      const btn = $('#forcePwSubmit');
+      errEl.hidden = true;
+      const ctx = state.pendingForcePw;
+      if (!ctx) return;
+
+      const pw1 = $('#forcePw1').value;
+      const pw2 = $('#forcePw2').value;
+      if (pw1.length < 8) {
+        errEl.textContent = 'Passwort muss mind. 8 Zeichen lang sein.';
+        errEl.hidden = false;
+        return;
+      }
+      if (pw1 !== pw2) {
+        errEl.textContent = 'Passwörter stimmen nicht überein.';
+        errEl.hidden = false;
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '…';
+      try {
+        const wrapped = await C.wrapVaultKey(ctx.rawVaultKey, pw1);
+        const nextSession = { ...ctx.session, mustChangePassword: false };
+        C.saveLocalAccount({
+          username: nextSession.username,
+          role: nextSession.role,
+          displayName: nextSession.displayName,
+          mustChangePassword: false,
+          replacesSalt: ctx.authSalt || '',
+          ...wrapped,
+        });
+        const syncCode = C.createSyncCode({
+          username: nextSession.username,
+          role: nextSession.role,
+          displayName: nextSession.displayName,
+          wrapped,
+        });
+        state.pendingForcePw = null;
+        setForcePwOpen(false);
+        await unlockVault(nextSession, ctx.rawVaultKey);
+        C.saveSessionCookie(nextSession, ctx.rawVaultKey, ctx.remember, ctx.ghToken || '');
+        openSyncCodeModal(
+          'Neues Passwort gespeichert',
+          'Das Einmalpasswort ist hier deaktiviert. Für andere Geräte sende diesen Code an den Admin:',
+          syncCode
+        );
+      } catch (err) {
+        errEl.textContent = err.message || 'Passwort konnte nicht gespeichert werden.';
+        errEl.hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Speichern';
+      }
+    });
+
+    $('#copySyncOutBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText($('#syncCodeOut').value || '');
+      $('#copySyncOutBtn').textContent = 'Kopiert';
+      setTimeout(() => ($('#copySyncOutBtn').textContent = 'Code kopieren'), 1500);
+    });
+    $('#closeSyncModal').addEventListener('click', closeSyncCodeModal);
+    $('#doneSyncModalBtn').addEventListener('click', closeSyncCodeModal);
+
+    if (!showInviteFormIfPresent()) {
+      await tryRestoreFromCookie();
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);
