@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Schibsted+Grotesk:wght@400..700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="../styles.css?v=8">
+  <link rel="stylesheet" href="../styles.css?v=11">
 </head>
 <body>
   <header class="bar solid full" id="bar">
@@ -142,10 +142,17 @@
               <input type="hidden" id="editScriptId" value="">
               <input type="hidden" id="isUpdateFlag" value="0">
 
-              <div class="field">
+              <div class="field" id="parentProjectWrap">
                 <label for="fParentProject">Projekt / Vorherige Version (für Updates auswählen)</label>
                 <select id="fParentProject">
                   <option value="">Neues Projekt erstellen</option>
+                </select>
+              </div>
+
+              <div class="field" id="editVersionWrap" hidden>
+                <label for="fEditVersionSelect">Version zum Bearbeiten auswählen</label>
+                <select id="fEditVersionSelect">
+                  <option value="latest">Aktuelle Version (Latest)</option>
                 </select>
               </div>
 
@@ -288,12 +295,50 @@
 
               <div class="field">
                 <div class="field-head">
-                  <label for="fDesc">Beschreibung * (.txt oder .md unterstützt)</label>
+                  <label for="fDesc">Beschreibung * (.txt oder .md)</label>
                   <button type="button" class="field-upload-btn" id="descUploadBtn">.txt / .md hochladen</button>
                   <input type="file" id="descFileInput" accept=".txt,.md,text/plain,text/markdown" hidden>
                 </div>
-                <textarea id="fDesc" style="min-height:112px;font-family:var(--sans);" placeholder="Beschreibung eingeben oder .txt / .md Datei hier hineinziehen…"></textarea>
+                <div class="fmt-bar" id="descFmtBar">
+                  <button type="button" data-fmt="h1" title="Überschrift 1">H1</button>
+                  <button type="button" data-fmt="h2" title="Überschrift 2">H2</button>
+                  <span class="fmt-sep"></span>
+                  <button type="button" data-fmt="bold" title="Fett"><b>B</b></button>
+                  <button type="button" data-fmt="italic" title="Kursiv"><i>I</i></button>
+                  <button type="button" data-fmt="underline" title="Unterstrichen"><u>U</u></button>
+                  <button type="button" data-fmt="link" title="Link einfügen">Link</button>
+                  <button type="button" data-fmt="list" title="Aufzählung mit -">• Liste</button>
+                  <span class="fmt-sep"></span>
+                  <button type="button" data-fmt="sym-arrow" title="Pfeil einfügen">→</button>
+                  <button type="button" data-fmt="sym-check" title="Haken einfügen">✓</button>
+                  <button type="button" data-fmt="sym-warn" title="Warnung einfügen">⚠</button>
+                </div>
+                <textarea class="fmt-area" id="fDesc" style="min-height:118px;" placeholder="Beschreibung schreiben oder .txt / .md hier hineinziehen…"></textarea>
                 <div id="descFileInfo" style="margin-top:6px;font-size:12.5px;color:var(--dim);" hidden></div>
+              </div>
+
+              <div class="field">
+                <div class="field-head">
+                  <label for="fBehavior">Verhalten / Behavior (optional · .txt oder .md)</label>
+                  <button type="button" class="field-upload-btn" id="behaviorUploadBtn">.txt / .md hochladen</button>
+                  <input type="file" id="behaviorFileInput" accept=".txt,.md,text/plain,text/markdown" hidden>
+                </div>
+                <div class="fmt-bar" id="behaviorFmtBar">
+                  <button type="button" data-fmt="h1" title="Überschrift 1">H1</button>
+                  <button type="button" data-fmt="h2" title="Überschrift 2">H2</button>
+                  <span class="fmt-sep"></span>
+                  <button type="button" data-fmt="bold" title="Fett"><b>B</b></button>
+                  <button type="button" data-fmt="italic" title="Kursiv"><i>I</i></button>
+                  <button type="button" data-fmt="underline" title="Unterstrichen"><u>U</u></button>
+                  <button type="button" data-fmt="link" title="Link einfügen">Link</button>
+                  <button type="button" data-fmt="list" title="Aufzählung mit -">• Liste</button>
+                  <span class="fmt-sep"></span>
+                  <button type="button" data-fmt="sym-arrow" title="Pfeil einfügen">→</button>
+                  <button type="button" data-fmt="sym-check" title="Haken einfügen">✓</button>
+                  <button type="button" data-fmt="sym-warn" title="Warnung einfügen">⚠</button>
+                </div>
+                <textarea class="fmt-area" id="fBehavior" style="min-height:108px;" placeholder="Verhalten beschreiben (z. B. Ablauf, Effekte, Anforderungen) oder .txt / .md hineinziehen…"></textarea>
+                <div id="behaviorFileInfo" style="margin-top:6px;font-size:12.5px;color:var(--dim);" hidden></div>
               </div>
 
               <div class="field">
@@ -619,7 +664,7 @@
     <div class="lb-c" id="lbCounter">1 / 1</div>
   </div>
 
-  <script src="../core.js?v=9"></script>
-  <script src="admin.js?v=9"></script>
+  <script src="../core.js?v=11"></script>
+  <script src="admin.js?v=11"></script>
 </body>
 </html>

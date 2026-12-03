@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Schibsted+Grotesk:wght@400..700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <header class="bar" id="bar">
@@ -234,6 +234,80 @@
           <div class="dls" id="scriptList"></div>
         </div>
       </section>
+
+      <section class="detail-page" id="detailView" hidden aria-labelledby="dvTitle">
+        <div class="wrap">
+          <div class="dv-topbar">
+            <button type="button" class="dv-back" id="dvBackBtn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12"/>
+                <polyline points="12 19 5 12 12 5"/>
+              </svg>
+              <span>Zurück zu Downloads</span>
+            </button>
+            <div class="dv-top-actions">
+              <button type="button" class="btn sm" id="dvCodeBtn" hidden>Code ansehen</button>
+              <a class="btn sm" id="dvUpdateBtn" href="#" hidden>Update</a>
+              <a class="btn sm" id="dvEditBtn" href="#" hidden>Bearbeiten</a>
+            </div>
+          </div>
+
+          <header class="dv-hero">
+            <div class="dv-hero-main">
+              <div class="detail-badges" id="dvBadges"></div>
+              <h1 class="dv-title" id="dvTitle">Titel</h1>
+              <p class="dv-sub" id="dvSub">—</p>
+            </div>
+            <div class="dv-hero-cta">
+              <button type="button" class="btn solid dv-dl-btn" id="dvDownloadBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span id="dvDownloadLabel">Download</span>
+              </button>
+              <span class="dv-dl-sub" id="dvFileHint">—</span>
+            </div>
+          </header>
+
+          <div class="dv-grid">
+            <div class="dv-content">
+              <article class="dv-card" id="dvDescCard">
+                <div class="dv-kicker">Beschreibung</div>
+                <div class="md-body" id="dvDesc"></div>
+              </article>
+
+              <article class="dv-card" id="dvBehaviorWrap" hidden>
+                <div class="dv-kicker">Verhalten</div>
+                <div class="md-body" id="dvBehavior"></div>
+              </article>
+
+              <article class="dv-card" id="dvShotsWrap" hidden>
+                <div class="dv-kicker">Screenshots</div>
+                <div class="dv-shots" id="dvShots"></div>
+              </article>
+
+              <article class="dv-card" id="dvChangelog" hidden>
+                <div class="dv-kicker">Versionen &amp; Releases</div>
+                <ul class="changelog-list" id="dvChangelogList"></ul>
+              </article>
+            </div>
+
+            <aside class="dv-aside">
+              <div class="dv-side-card">
+                <div class="dv-kicker">Datei-Info</div>
+                <dl class="dv-specs" id="dvSpecs"></dl>
+                <div class="dv-stop" id="dvStopWrap" hidden>
+                  <span>Hinweis</span>
+                  <strong id="dvStop"></strong>
+                </div>
+                <div class="dv-ref" id="dvRef" hidden></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer>
@@ -319,37 +393,6 @@
     </small>
   </aside>
 
-  <div class="modal" id="detailModal" aria-hidden="true">
-    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="dmTitle">
-      <div class="modal-h">
-        <div>
-          <h3 id="dmHeader">Details</h3>
-          <small id="dmFile">—</small>
-        </div>
-        <button class="x" id="closeDetail" type="button" aria-label="Schließen">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="detail-badges" id="dmBadges"></div>
-        <h2 class="detail-title" id="dmTitle">Titel</h2>
-        <div class="md-body" id="dmDesc"></div>
-        <div class="detail-ref" id="dmRef" hidden></div>
-        <div class="detail-meta" id="dmMeta"></div>
-        <div class="detail-shots" id="dmShots" hidden></div>
-        <div class="detail-changelog" id="dmChangelog" hidden>
-          <h4>Versionen &amp; Updates</h4>
-          <ul class="changelog-list" id="dmChangelogList"></ul>
-        </div>
-      </div>
-      <div class="modal-foot">
-        <span id="dmStop" style="font:13px var(--mono);color:var(--muted);"></span>
-        <div class="dl-actions">
-          <button class="btn sm" type="button" id="dmCodeBtn" hidden>Code ansehen</button>
-          <button class="btn sm solid" type="button" id="dmDownloadBtn">Download</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div class="modal" id="previewModal" aria-hidden="true">
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
       <div class="modal-h">
@@ -385,7 +428,7 @@
     <div class="lb-c" id="lbCounter">1 / 1</div>
   </div>
 
-  <script src="core.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="core.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

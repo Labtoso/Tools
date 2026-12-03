@@ -14,6 +14,8 @@
     localDirty: false,
     pendingFile: null,
     pendingDescFormat: 'txt',
+    pendingBehaviorFormat: 'txt',
+    editingReleaseIndex: 'latest',
     pendingShots: [],
     previewScriptId: null,
     adminSearch: '',
@@ -221,6 +223,7 @@
     const filename = $('#fFilename').value.trim() || 'datei.txt';
     const platform = $('#fPlatform').value.trim() || 'Windows';
     const desc = $('#fDesc').value.trim() || 'Beschreibung erscheint hier.';
+    const behavior = $('#fBehavior').value.trim();
     const stop = $('#fStop').value.trim();
     const allowCode = $('#fAllowCode').checked;
     const size = C.formatBytes(isBinary ? state.pendingFile.size : new TextEncoder().encode(content).length);
@@ -229,6 +232,10 @@
       ? `<div class="shot-strip">${state.pendingShots
           .map((img, i) => `<button type="button" class="shot-thumb" data-open-shot="${i}"><img src="${img.dataUrl}" alt=""></button>`)
           .join('')}</div>`
+      : '';
+
+    const behHtml = behavior
+      ? `<div class="detail-section" style="margin:12px 0 8px;padding-top:12px;"><h4>Verhalten</h4><div class="md-body" style="font-size:14.5px;margin:0;">${C.renderMarkdown(behavior)}</div></div>`
       : '';
 
     el.innerHTML = `
@@ -244,7 +251,8 @@
           </div>
         </div>
         <div class="d">
-          <p>${C.escHtml(C.stripMarkdown(desc).slice(0, 220))}${C.stripMarkdown(desc).length > 220 ? '…' : ''}</p>
+          <div class="md-body" style="font-size:15px;margin:0 0 8px;">${C.renderMarkdown(desc)}</div>
+          ${behHtml}
           <small>
             ${C.escHtml(filename)} · ${size} · ${C.escHtml(platform)}
             ${stop ? `<br><span class="stop-note">Hinweis: ${C.escHtml(stop)}</span>` : ''}
@@ -328,6 +336,7 @@
     select.innerHTML = state.authDoc.users
       .map((u) => `<option value="${C.escHtml(u.username)}">${C.escHtml(u.username)} (${u.role})</option>`)
       .join('');
+    C.syncAllSelects();
   }
 
   async function renderVersionHistory() {
@@ -379,9 +388,73 @@
     await renderVersionHistory();
   }
 
+  function populateEditVersionSelect(script) {
+    const wrap = $('#editVersionWrap');
+    const sel = $('#fEditVersionSelect');
+    if (!script) {
+      wrap.hidden = true;
+      return;
+    }
+    const rels = Array.isArray(script.releases) ? script.releases : [];
+    const opts = [
+      `<option value="latest">Aktuelle Version (${C.escHtml(C.formatVersion(script.version || '1.0.0'))} · Latest)</option>`,
+      ...rels.map(
+        (r, i) =>
+          `<option value="${i}">Archiviert: ${C.escHtml(C.formatVersion(r.version || '1.0.0'))} (${C.escHtml(r.filename || '')})</option>`
+      ),
+    ];
+    sel.innerHTML = opts.join('');
+    sel.value = 'latest';
+    wrap.hidden = false;
+    C.syncAllSelects();
+  }
+
+  function applyVersionTargetToForm(script, targetVal) {
+    const isLatest = targetVal === 'latest';
+    state.editingReleaseIndex = isLatest ? 'latest' : Number(targetVal);
+    const src = isLatest ? script : script.releases?.[Number(targetVal)];
+    if (!src) return;
+
+    const ver = src.version || '1.0.0';
+    $('#fVersionMode').value = detectVersionMode(ver);
+    $('#fVersion').value = ver;
+    $('#fFilename').value = src.filename || '';
+    $('#fUpdateType').value = isLatest ? (script.updates?.[0]?.type || 'Release') : (src.updateType || 'Release');
+    $('#fUpdateNotes').value = isLatest ? (script.updates?.[0]?.notes || '') : (src.notes || '');
+    $('#updateModeBadge').textContent = isLatest ? 'Bearbeite Latest' : `Bearbeite Archiv (${C.formatVersion(ver)})`;
+
+    if (src.isBinary) {
+      $('#codeFieldWrap').hidden = true;
+      $('#fContent').value = '';
+      state.pendingFile = {
+        isBinary: true,
+        mimeType: src.mimeType,
+        blobId: src.blobId || '',
+        base64: src.contentBase64 || '',
+        size: C.getScriptByteSize(src),
+      };
+      $('#dropTitle').textContent = `Geladen: ${src.filename}`;
+      $('#dropMeta').textContent = `${C.formatBytes(C.getScriptByteSize(src))} · Verschlüsselt${src.blobId ? ` (${src.blobId.slice(0, 10)}.lbt)` : ''} · Neue Datei ablegen zum Ersetzen`;
+    } else {
+      $('#codeFieldWrap').hidden = false;
+      $('#fContent').value = src.content || '';
+      state.pendingFile = null;
+      $('#dropTitle').textContent = 'Optional: Datei ablegen zum Ersetzen';
+      $('#dropMeta').textContent = `${src.filename} (${C.formatBytes(C.getScriptByteSize(src))})`;
+    }
+
+    renderVersionPresets();
+    updateEditorStats();
+    updateLivePreview();
+    C.syncAllSelects();
+  }
+
   function resetUploadForm() {
     $('#editScriptId').value = '';
     $('#isUpdateFlag').value = '0';
+    state.editingReleaseIndex = 'latest';
+    $('#parentProjectWrap').hidden = false;
+    $('#editVersionWrap').hidden = true;
     $('#uploadFormHeading').textContent = 'Skript hochladen';
     $('#saveScriptBtn').textContent = 'Lokal speichern';
     $('#cancelEditBtn').hidden = true;
@@ -398,15 +471,21 @@
     $('#dropMeta').textContent = '.bat, .vbs, .cpp, .cs, .kt, .ps1, .py, .exe, .apk, .zip, .md …';
     state.pendingFile = null;
     state.pendingDescFormat = 'txt';
+    state.pendingBehaviorFormat = 'txt';
     state.pendingShots = [];
     $('#descFileInfo').hidden = true;
     $('#descFileInfo').textContent = '';
+    $('#descFileInfo').dataset.source = '';
+    $('#behaviorFileInfo').hidden = true;
+    $('#behaviorFileInfo').textContent = '';
+    $('#behaviorFileInfo').dataset.source = '';
     populateParentProjectOptions('');
     populateRefScriptOptions('');
     renderVersionPresets();
     renderShotPreviews();
     updateEditorStats();
     updateLivePreview();
+    C.syncAllSelects();
   }
 
   function loadIntoEditor(script, isUpdateMode = false) {
@@ -415,6 +494,9 @@
     populateRefScriptOptions(script.id);
     $('#editScriptId').value = script.id;
     $('#isUpdateFlag').value = isUpdateMode ? '1' : '0';
+    state.editingReleaseIndex = 'latest';
+    $('#parentProjectWrap').hidden = !isUpdateMode;
+
     $('#uploadFormHeading').textContent = isUpdateMode ? `Update: ${script.title}` : `Bearbeiten: ${script.title}`;
     $('#saveScriptBtn').textContent = isUpdateMode ? 'Update speichern' : 'Änderungen speichern';
     $('#cancelEditBtn').hidden = false;
@@ -436,21 +518,41 @@
     $('#fVisibility').value = script.visibility || 'public';
     $('#fPinned').checked = Boolean(script.pinned);
     $('#fAllowCode').checked = Boolean(script.allowCodeView);
+
     $('#fDesc').value = script.description || '';
     state.pendingDescFormat = script.descriptionFormat || 'txt';
     $('#descFileInfo').hidden = !script.descriptionSource;
+    $('#descFileInfo').dataset.source = script.descriptionSource || '';
     $('#descFileInfo').textContent = script.descriptionSource
       ? `Geladen: ${script.descriptionSource} (${state.pendingDescFormat.toUpperCase()})`
       : '';
+
+    $('#fBehavior').value = script.behavior || '';
+    state.pendingBehaviorFormat = script.behaviorFormat || 'txt';
+    $('#behaviorFileInfo').hidden = !script.behaviorSource;
+    $('#behaviorFileInfo').dataset.source = script.behaviorSource || '';
+    $('#behaviorFileInfo').textContent = script.behaviorSource
+      ? `Geladen: ${script.behaviorSource} (${state.pendingBehaviorFormat.toUpperCase()})`
+      : '';
+
     $('#fStop').value = script.stopCommand || '';
-    $('#fUpdateType').value = isUpdateMode ? 'Feature' : 'Release';
-    $('#fUpdateNotes').value = '';
-    $('#updateModeBadge').textContent = isUpdateMode ? `${C.formatVersion(curVer)} → ${C.formatVersion(nextVer)}` : '';
+    $('#fUpdateType').value = isUpdateMode ? 'Feature' : (script.updates?.[0]?.type || 'Release');
+    $('#fUpdateNotes').value = isUpdateMode ? '' : (script.updates?.[0]?.notes || '');
+    $('#updateModeBadge').textContent = isUpdateMode
+      ? `${C.formatVersion(curVer)} → ${C.formatVersion(nextVer)}`
+      : `Bearbeite ${C.formatVersion(curVer)}`;
     $('#fReleaseMsg').value = `${isUpdateMode ? 'Update' : 'Edit'} ${script.title} ${C.formatVersion(nextVer)}`;
 
     state.pendingShots = Array.isArray(script.screenshots)
       ? script.screenshots.map((x) => ({ ...x }))
       : [];
+
+    if (!isUpdateMode) {
+      populateEditVersionSelect(script);
+    } else {
+      $('#editVersionWrap').hidden = true;
+    }
+
     renderVersionPresets();
     renderShotPreviews();
 
@@ -460,11 +562,12 @@
       state.pendingFile = {
         isBinary: true,
         mimeType: script.mimeType,
-        base64: script.contentBase64,
+        blobId: script.blobId || '',
+        base64: script.contentBase64 || '',
         size: C.getScriptByteSize(script),
       };
       $('#dropTitle').textContent = `Geladen: ${script.filename}`;
-      $('#dropMeta').textContent = `${C.formatBytes(C.getScriptByteSize(script))} · Neue Datei ablegen zum Ersetzen`;
+      $('#dropMeta').textContent = `${C.formatBytes(C.getScriptByteSize(script))} · Verschlüsselt${script.blobId ? ` (${script.blobId.slice(0, 10)}.lbt)` : ''} · Neue Datei ablegen zum Ersetzen`;
     } else {
       $('#codeFieldWrap').hidden = false;
       $('#fContent').value = script.content || '';
@@ -475,6 +578,7 @@
 
     updateEditorStats();
     updateLivePreview();
+    C.syncAllSelects();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (isUpdateMode) setTimeout(() => $('#fUpdateNotes').focus(), 200);
   }
@@ -532,7 +636,7 @@
       state.pendingFile = {
         isBinary: true,
         mimeType: file.type || 'application/octet-stream',
-        base64: C.bytesToB64(new Uint8Array(buf)),
+        rawBytes: new Uint8Array(buf),
         size: file.size,
       };
       $('#codeFieldWrap').hidden = true;
@@ -540,9 +644,10 @@
     }
 
     $('#dropTitle').textContent = `Ausgewählt: ${file.name}`;
-    $('#dropMeta').textContent = `${C.formatBytes(file.size)} · ${isText ? 'Text' : 'Binärdatei'}`;
+    $('#dropMeta').textContent = `${C.formatBytes(file.size)} · ${isText ? 'Text' : 'Binärdatei (wird AES-256-GCM als .lbt verschlüsselt)'}`;
     updateEditorStats();
     updateLivePreview();
+    C.syncAllSelects();
   }
 
   function compressImageToDataUrl(file) {
@@ -582,6 +687,25 @@
     $('#fDesc').value = text;
     state.pendingDescFormat = ext === 'md' ? 'md' : 'txt';
     const info = $('#descFileInfo');
+    info.textContent = `Geladen: ${file.name} (${ext.toUpperCase()} · ${C.formatBytes(file.size)})`;
+    info.dataset.source = file.name;
+    info.hidden = false;
+    updateLivePreview();
+  }
+
+  async function handlePickedBehaviorFile(file) {
+    if (!file) return;
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (ext !== 'txt' && ext !== 'md') {
+      $('#uploadError').textContent = 'Für Behavior werden nur .txt und .md unterstützt.';
+      $('#uploadError').hidden = false;
+      return;
+    }
+    $('#uploadError').hidden = true;
+    const text = await file.text();
+    $('#fBehavior').value = text;
+    state.pendingBehaviorFormat = ext === 'md' ? 'md' : 'txt';
+    const info = $('#behaviorFileInfo');
     info.textContent = `Geladen: ${file.name} (${ext.toUpperCase()} · ${C.formatBytes(file.size)})`;
     info.dataset.source = file.name;
     info.hidden = false;
@@ -631,8 +755,80 @@
     const updateNotes = $('#fUpdateNotes').value.trim();
     const updateType = $('#fUpdateType').value || 'Release';
     const ver = $('#fVersion').value.trim() || 'V1';
+    const behavior = $('#fBehavior').value.trim();
 
-    if (existing && (isUpdate || (existing.version && existing.version !== ver))) {
+    if (existing && !isUpdate && state.editingReleaseIndex !== 'latest') {
+      const rIdx = Number(state.editingReleaseIndex);
+      if (prevReleases[rIdx]) {
+        const editedRel = {
+          ...prevReleases[rIdx],
+          version: ver,
+          filename,
+          isBinary,
+          mimeType: state.pendingFile?.mimeType || prevReleases[rIdx].mimeType || 'text/plain',
+          size: isBinary ? state.pendingFile.size : new TextEncoder().encode(content).length,
+          updateType,
+          notes: updateNotes,
+          updatedAt: now,
+        };
+        if (isBinary) {
+          let bytesToEncrypt = state.pendingFile?.rawBytes || null;
+          if (!bytesToEncrypt && !state.pendingFile?.blobId && state.pendingFile?.base64) {
+            bytesToEncrypt = C.b64ToBytes(state.pendingFile.base64);
+          }
+          if (bytesToEncrypt) {
+            const { blobId, blobBytes } = await C.encryptBinaryBlob(state.rawVaultKey, bytesToEncrypt);
+            await C.idbPut(C.STORE_BLOBS, blobBytes, blobId);
+            const pendingBlobs = (await C.idbGet(C.STORE_KV, 'pending_blobs')) || [];
+            if (!pendingBlobs.includes(blobId)) {
+              pendingBlobs.push(blobId);
+              await C.idbPut(C.STORE_KV, pendingBlobs, 'pending_blobs');
+            }
+            editedRel.blobId = blobId;
+            delete editedRel.contentBase64;
+          }
+        } else {
+          editedRel.content = content;
+          delete editedRel.blobId;
+          delete editedRel.contentBase64;
+        }
+        prevReleases[rIdx] = editedRel;
+        const idx = state.vault.scripts.findIndex((s) => s.id === editId);
+        if (idx >= 0) {
+          state.vault.scripts[idx] = {
+            ...existing,
+            title,
+            badge: $('#fBadge').value.trim(),
+            category: $('#fCategory').value,
+            language: $('#fLang').value,
+            platform: $('#fPlatform').value.trim() || 'Windows',
+            referenceScriptId: $('#fRefScript').value,
+            referenceUrl: $('#fRefUrl').value.trim(),
+            visibility: $('#fVisibility').value,
+            pinned: Boolean($('#fPinned').checked),
+            allowCodeView: Boolean($('#fAllowCode').checked),
+            description,
+            descriptionFormat: state.pendingDescFormat || 'txt',
+            descriptionSource: $('#descFileInfo').dataset.source || existing.descriptionSource || '',
+            behavior,
+            behaviorFormat: state.pendingBehaviorFormat || 'txt',
+            behaviorSource: $('#behaviorFileInfo').dataset.source || existing.behaviorSource || '',
+            stopCommand: $('#fStop').value.trim(),
+            screenshots: state.pendingShots.map((x) => ({ ...x })),
+            releases: prevReleases,
+            updatedAt: now,
+          };
+        }
+        const customMsg = $('#fReleaseMsg').value.trim();
+        await persistVault(customMsg || `Archiv-Version bearbeitet: ${title} ${C.formatVersion(ver)}`);
+        okEl.textContent = `Archiv-Version ${C.formatVersion(ver)} von „${title}“ aktualisiert.`;
+        okEl.hidden = false;
+        resetUploadForm();
+        return customMsg || `Edit ${title} ${C.formatVersion(ver)}`;
+      }
+    }
+
+    if (existing && isUpdate) {
       const archived = {
         version: existing.version || '1.0.0',
         filename: existing.filename,
@@ -644,18 +840,23 @@
         updateType: existing.updates?.[0]?.type || 'Release',
         notes: existing.updates?.[0]?.notes || '',
       };
-      if (existing.isBinary) archived.contentBase64 = existing.contentBase64;
+      if (existing.blobId) archived.blobId = existing.blobId;
+      else if (existing.isBinary) archived.contentBase64 = existing.contentBase64;
       else archived.content = existing.content || '';
       prevReleases.unshift(archived);
     }
 
     if (updateNotes) {
-      prevUpdates.unshift({
-        version: ver,
-        type: updateType,
-        notes: updateNotes,
-        date: now,
-      });
+      if (!isUpdate && existing && prevUpdates.length && prevUpdates[0].version === existing.version) {
+        prevUpdates[0] = { version: ver, type: updateType, notes: updateNotes, date: now };
+      } else {
+        prevUpdates.unshift({
+          version: ver,
+          type: updateType,
+          notes: updateNotes,
+          date: now,
+        });
+      }
     }
 
     const record = {
@@ -675,6 +876,9 @@
       description,
       descriptionFormat: state.pendingDescFormat || 'txt',
       descriptionSource: $('#descFileInfo').dataset.source || existing?.descriptionSource || '',
+      behavior,
+      behaviorFormat: state.pendingBehaviorFormat || 'txt',
+      behaviorSource: $('#behaviorFileInfo').dataset.source || existing?.behaviorSource || '',
       stopCommand: $('#fStop').value.trim(),
       screenshots: state.pendingShots.map((x) => ({ ...x })),
       updates: prevUpdates,
@@ -686,8 +890,26 @@
       updatedAt: now,
     };
 
-    if (isBinary) record.contentBase64 = state.pendingFile.base64;
-    else record.content = content;
+    if (isBinary) {
+      let bytesToEncrypt = state.pendingFile?.rawBytes || null;
+      if (!bytesToEncrypt && !state.pendingFile?.blobId && state.pendingFile?.base64) {
+        bytesToEncrypt = C.b64ToBytes(state.pendingFile.base64);
+      }
+      if (bytesToEncrypt) {
+        const { blobId, blobBytes } = await C.encryptBinaryBlob(state.rawVaultKey, bytesToEncrypt);
+        await C.idbPut(C.STORE_BLOBS, blobBytes, blobId);
+        const pendingBlobs = (await C.idbGet(C.STORE_KV, 'pending_blobs')) || [];
+        if (!pendingBlobs.includes(blobId)) {
+          pendingBlobs.push(blobId);
+          await C.idbPut(C.STORE_KV, pendingBlobs, 'pending_blobs');
+        }
+        record.blobId = blobId;
+      } else if (state.pendingFile?.blobId) {
+        record.blobId = state.pendingFile.blobId;
+      }
+    } else {
+      record.content = content;
+    }
 
     const customMsg = $('#fReleaseMsg').value.trim();
 
@@ -734,6 +956,7 @@
     if (token) $('#ghToken').value = token;
     $('#ghTokenMode').value = mode === 'custom' ? 'custom' : 'preconfigured';
     syncGhTokenModeUi();
+    C.syncAllSelects();
   }
 
   function getActiveGhToken() {
@@ -744,7 +967,7 @@
     return $('#ghToken').value.trim() || localStorage.getItem('tools_gh_token') || '';
   }
 
-  async function githubPutFile(repo, branch, token, path, contentStr, message) {
+  async function githubPutFile(repo, branch, token, path, contentInput, message, isRawBytes = false) {
     const apiBase = `https://api.github.com/repos/${repo}/contents/${path}`;
     const headers = {
       Authorization: `Bearer ${token}`,
@@ -761,9 +984,13 @@
       throw new Error(`GitHub GET ${path} (${getRes.status})`);
     }
 
+    const encodedContent = isRawBytes
+      ? C.bytesToB64(contentInput)
+      : C.bytesToB64(new TextEncoder().encode(contentInput));
+
     const body = {
       message,
-      content: C.bytesToB64(new TextEncoder().encode(contentStr)),
+      content: encodedContent,
       branch,
     };
     if (sha) body.sha = sha;
@@ -824,6 +1051,23 @@
     }
 
     try {
+      const pendingBlobs = (await C.idbGet(C.STORE_KV, 'pending_blobs')) || [];
+      for (const blobId of pendingBlobs) {
+        const blobBytes = await C.idbGet(C.STORE_BLOBS, blobId);
+        if (blobBytes) {
+          await githubPutFile(
+            repo,
+            branch,
+            token,
+            `data/blobs/${blobId}.lbt`,
+            blobBytes instanceof Uint8Array ? blobBytes : new Uint8Array(blobBytes),
+            `${commitMsg} (${blobId.slice(0, 8)}.lbt)`,
+            true
+          );
+        }
+      }
+      await C.idbPut(C.STORE_KV, [], 'pending_blobs');
+
       const encVault = await C.encryptVaultDoc(state.rawVaultKey, state.vault);
       await githubPutFile(
         repo,
@@ -951,7 +1195,13 @@
       switchTab('editor');
     });
 
-    ['fTitle', 'fBadge', 'fFilename', 'fCategory', 'fVersion', 'fLang', 'fPlatform', 'fRefScript', 'fRefUrl', 'fVisibility', 'fPinned', 'fAllowCode', 'fDesc', 'fStop', 'fContent'].forEach((id) => {
+    $('#fEditVersionSelect').addEventListener('change', () => {
+      const editId = $('#editScriptId').value;
+      const script = state.vault?.scripts.find((s) => s.id === editId);
+      if (script) applyVersionTargetToForm(script, $('#fEditVersionSelect').value);
+    });
+
+    ['fTitle', 'fBadge', 'fFilename', 'fCategory', 'fVersion', 'fLang', 'fPlatform', 'fRefScript', 'fRefUrl', 'fVisibility', 'fPinned', 'fAllowCode', 'fDesc', 'fBehavior', 'fStop', 'fContent'].forEach((id) => {
       const el = $(`#${id}`);
       if (!el) return;
       el.addEventListener('input', () => {
@@ -1047,6 +1297,25 @@
       if (e.dataTransfer.files?.[0]) handlePickedDescFile(e.dataTransfer.files[0]);
     });
 
+    C.attachRichToolbar($('#fDesc'), $('#descFmtBar'));
+    C.attachRichToolbar($('#fBehavior'), $('#behaviorFmtBar'));
+
+    const behBtn = $('#behaviorUploadBtn');
+    const behInput = $('#behaviorFileInput');
+    const behTa = $('#fBehavior');
+    behBtn.addEventListener('click', () => behInput.click());
+    behInput.addEventListener('change', () => {
+      if (behInput.files?.[0]) handlePickedBehaviorFile(behInput.files[0]);
+      behInput.value = '';
+    });
+    behTa.addEventListener('dragover', (e) => { e.preventDefault(); behTa.classList.add('drag'); });
+    behTa.addEventListener('dragleave', () => behTa.classList.remove('drag'));
+    behTa.addEventListener('drop', (e) => {
+      e.preventDefault();
+      behTa.classList.remove('drag');
+      if (e.dataTransfer.files?.[0]) handlePickedBehaviorFile(e.dataTransfer.files[0]);
+    });
+
     const sdz = $('#shotDropzone');
     const sfi = $('#shotInput');
     sdz.addEventListener('click', () => sfi.click());
@@ -1105,7 +1374,7 @@
       const act = btn.dataset.act;
 
       if (act === 'download') {
-        C.downloadScript(script);
+        C.downloadScript(script, state.rawVaultKey, '../').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
       } else if (act === 'update') {
         loadIntoEditor(script, true);
       } else if (act === 'edit') {
@@ -1298,7 +1567,7 @@
     });
     $('#pmDownloadBtn').addEventListener('click', () => {
       const s = state.vault?.scripts.find((x) => x.id === state.previewScriptId);
-      if (s) C.downloadScript(s);
+      if (s) C.downloadScript(s, state.rawVaultKey, '../').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
     });
 
     $('#lbClose').addEventListener('click', closeLightbox);
@@ -1341,6 +1610,7 @@
     updateSyncBanner();
     updateEditorStats();
     updateLivePreview();
+    C.enhanceAllSelects();
     await renderVersionHistory();
 
     const params = new URLSearchParams(location.search);
