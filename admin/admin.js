@@ -13,6 +13,7 @@
     vault: null,
     localDirty: false,
     pendingFile: null,
+    pendingDescFormat: 'txt',
     pendingShots: [],
     previewScriptId: null,
     adminSearch: '',
@@ -243,7 +244,7 @@
           </div>
         </div>
         <div class="d">
-          <p>${C.escHtml(desc)}</p>
+          <p>${C.escHtml(C.stripMarkdown(desc).slice(0, 220))}${C.stripMarkdown(desc).length > 220 ? '…' : ''}</p>
           <small>
             ${C.escHtml(filename)} · ${size} · ${C.escHtml(platform)}
             ${stop ? `<br><span class="stop-note">Hinweis: ${C.escHtml(stop)}</span>` : ''}
@@ -287,7 +288,7 @@
                 ${s.visibility === 'admin' ? '<span class="yours hidden-badge">Nur Admin</span>' : ''}
                 ${s.allowCodeView ? '<span class="yours">Code sichtbar</span>' : ''}
               </div>
-              <div class="asr-desc">${C.escHtml(s.description || '')}</div>
+              <div class="asr-desc">${C.escHtml(C.stripMarkdown(s.description || '').slice(0, 180))}</div>
               <div class="asr-meta">${C.escHtml(s.filename)} · ${size} · ${shotCount} Bilder · ${C.formatDate(s.updatedAt)}</div>
             </div>
             <div class="asr-btns">
@@ -396,7 +397,10 @@
     $('#dropTitle').textContent = 'Skript-Datei hier ablegen oder klicken';
     $('#dropMeta').textContent = '.bat, .vbs, .cpp, .cs, .kt, .ps1, .py, .exe, .apk, .zip, .md …';
     state.pendingFile = null;
+    state.pendingDescFormat = 'txt';
     state.pendingShots = [];
+    $('#descFileInfo').hidden = true;
+    $('#descFileInfo').textContent = '';
     populateParentProjectOptions('');
     populateRefScriptOptions('');
     renderVersionPresets();
@@ -433,6 +437,11 @@
     $('#fPinned').checked = Boolean(script.pinned);
     $('#fAllowCode').checked = Boolean(script.allowCodeView);
     $('#fDesc').value = script.description || '';
+    state.pendingDescFormat = script.descriptionFormat || 'txt';
+    $('#descFileInfo').hidden = !script.descriptionSource;
+    $('#descFileInfo').textContent = script.descriptionSource
+      ? `Geladen: ${script.descriptionSource} (${state.pendingDescFormat.toUpperCase()})`
+      : '';
     $('#fStop').value = script.stopCommand || '';
     $('#fUpdateType').value = isUpdateMode ? 'Feature' : 'Release';
     $('#fUpdateNotes').value = '';
@@ -560,6 +569,25 @@
     });
   }
 
+  async function handlePickedDescFile(file) {
+    if (!file) return;
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (ext !== 'txt' && ext !== 'md') {
+      $('#uploadError').textContent = 'Für Beschreibungen werden nur .txt und .md unterstützt.';
+      $('#uploadError').hidden = false;
+      return;
+    }
+    $('#uploadError').hidden = true;
+    const text = await file.text();
+    $('#fDesc').value = text;
+    state.pendingDescFormat = ext === 'md' ? 'md' : 'txt';
+    const info = $('#descFileInfo');
+    info.textContent = `Geladen: ${file.name} (${ext.toUpperCase()} · ${C.formatBytes(file.size)})`;
+    info.dataset.source = file.name;
+    info.hidden = false;
+    updateLivePreview();
+  }
+
   async function handlePickedScreenshots(fileList) {
     const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
     for (const f of files) {
@@ -645,6 +673,8 @@
       pinned: Boolean($('#fPinned').checked),
       allowCodeView: Boolean($('#fAllowCode').checked),
       description,
+      descriptionFormat: state.pendingDescFormat || 'txt',
+      descriptionSource: $('#descFileInfo').dataset.source || existing?.descriptionSource || '',
       stopCommand: $('#fStop').value.trim(),
       screenshots: state.pendingShots.map((x) => ({ ...x })),
       updates: prevUpdates,
@@ -999,6 +1029,22 @@
     fi.addEventListener('change', () => {
       if (fi.files?.[0]) handlePickedScriptFile(fi.files[0]);
       fi.value = '';
+    });
+
+    const descBtn = $('#descUploadBtn');
+    const descInput = $('#descFileInput');
+    const descTa = $('#fDesc');
+    descBtn.addEventListener('click', () => descInput.click());
+    descInput.addEventListener('change', () => {
+      if (descInput.files?.[0]) handlePickedDescFile(descInput.files[0]);
+      descInput.value = '';
+    });
+    descTa.addEventListener('dragover', (e) => { e.preventDefault(); descTa.classList.add('drag'); });
+    descTa.addEventListener('dragleave', () => descTa.classList.remove('drag'));
+    descTa.addEventListener('drop', (e) => {
+      e.preventDefault();
+      descTa.classList.remove('drag');
+      if (e.dataTransfer.files?.[0]) handlePickedDescFile(e.dataTransfer.files[0]);
     });
 
     const sdz = $('#shotDropzone');
