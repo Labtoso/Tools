@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="de" class="js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Labtoso Tools — Skripte &amp; Remakes</title>
+  <meta name="description" content="Login-geschützter Skript-Vault für Batch/VBS, C++ Remakes und Android/Kotlin Tools von LabtosoStudios.">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Schibsted+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Fixed Top Bar (1:1 musik.labtoso.de) -->
+  <header class="bar" id="bar">
+    <div class="wrap">
+      <a class="word" href="#top" aria-label="Labtoso Tools">
+        <span class="disc" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <circle cx="16" cy="16" r="14.25" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M10.5 11.5L15.2 16L10.5 20.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16.8 20.5H22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="wm-text">Tools <span class="wm-tag">VAULT</span></span>
+      </a>
+
+      <nav class="links" id="navLinks" hidden aria-label="Hauptnavigation">
+        <a href="#how" data-i18n="navHow">Architektur</a>
+        <a href="#scripts" data-i18n="navScripts">Skripte</a>
+        <a href="#compare" data-i18n="navCompare">C++ vs C#</a>
+        <a href="#reference" data-i18n="navRef">Referenz</a>
+        <a href="#admin" id="navAdminLink" hidden data-i18n="navAdmin">Admin</a>
+        <a href="#faq" data-i18n="navFaq">Hinweise</a>
+      </nav>
+
+      <span class="role-pill" id="rolePill" hidden>
+        <i></i>
+        <span id="rolePillText">user</span>
+      </span>
+
+      <a class="ib acc" id="navUploadBtn" href="#admin" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <span data-i18n="navUpload">Upload</span>
+      </a>
+
+      <button class="ib wp" id="navLogoutBtn" type="button" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span data-i18n="navLogout">Abmelden</span>
+      </button>
+
+      <button class="ib sq" id="gear" type="button" aria-label="Einstellungen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+
+      <button class="ib sq" id="burger" type="button" hidden aria-label="Menü">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="8" x2="20" y2="8"/>
+          <line x1="4" y1="16" x2="20" y2="16"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Sheet -->
+  <div class="sheet" id="sheet">
+    <a href="#how" data-i18n="navHow">Architektur</a>
+    <a href="#scripts" data-i18n="navScripts">Skripte</a>
+    <a href="#compare" data-i18n="navCompare">C++ vs C#</a>
+    <a href="#reference" data-i18n="navRef">Referenz</a>
+    <a href="#admin" id="sheetAdminLink" hidden data-i18n="navAdmin">Admin</a>
+    <a href="#faq" data-i18n="navFaq">Hinweise</a>
+  </div>
+
+  <!-- =========================================================
+       LOGIN GATE (Sole active screen when unauthenticated)
+       ========================================================= -->
+  <section class="hero login-hero" id="loginGate">
+    <div class="stage" aria-hidden="true">
+      <canvas id="loginCanvas"></canvas>
+    </div>
+    <div class="wrap">
+      <div class="login-grid">
+        <div class="htxt">
+          <h1>
+            <span data-i18n="gateTitle1">Labtoso Tools.</span><br>
+            <em data-i18n="gateTitle2">Nur mit Login.</em>
+          </h1>
+          <p class="lead" data-i18n="gateLead">
+            Geschützter Skript-Vault für <b>Batch/VBS</b>, <b>C++ Remakes</b> und <b>Android/Kotlin</b>. Ohne Anmeldung sind weder Inhalte noch Downloads zugänglich.
+          </p>
+          <div class="meta">
+            <span><b>AES-256-GCM</b> Vault</span>
+            <span><b>PBKDF2</b> Auth</span>
+            <span><b>2 Rollen</b> User &amp; Admin</span>
+          </div>
+        </div>
+
+        <form class="login-card" id="loginForm" autocomplete="off">
+          <div class="eyebrow"><i></i> <span data-i18n="gateEyebrow">Zugangskontrolle</span></div>
+          <h2 data-i18n="gateCardTitle">Anmelden</h2>
+          <p class="sub" data-i18n="gateCardSub">Melde dich als User zum Herunterladen oder als Admin zum Hochladen und Verwalten an.</p>
+
+          <div class="field">
+            <label for="loginUser" data-i18n="labelUser">Benutzername</label>
+            <input id="loginUser" name="username" type="text" placeholder="user oder admin" required autocomplete="username">
+          </div>
+
+          <div class="field">
+            <label for="loginPass" data-i18n="labelPass">Passwort</label>
+            <div class="pw-wrap">
+              <input id="loginPass" name="password" type="password" placeholder="••••••••••••" required autocomplete="current-password">
+              <button class="pw-toggle" id="togglePw" type="button" aria-label="Passwort anzeigen">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button class="go" id="loginSubmit" type="submit" data-i18n="btnLogin">Entsperren &amp; anmelden</button>
+          <div class="form-err" id="loginError" hidden></div>
+
+          <div class="login-foot">
+            <span>tools.labtoso.de</span>
+            <span>GitHub Pages · Static</span>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       PROTECTED APPLICATION SHELL (Rendered only after login)
+       ========================================================= -->
+  <div id="appShell" hidden>
+    <main id="top">
+      <!-- Hero -->
+      <section class="hero" id="hero">
+        <div class="stage" aria-hidden="true">
+          <canvas id="heroCanvas"></canvas>
+        </div>
+        <div class="wrap">
+          <div class="htxt">
+            <h1>
+              <span data-i18n="heroTitle1">Fake Viren.</span><br>
+              <span data-i18n="heroTitle2">Echte Remakes.</span><br>
+              <em data-i18n="heroTitle3">Zentral gesichert.</em>
+            </h1>
+            <p class="lead" data-i18n="heroLead">
+              Alle Labtoso-Skripte an einem Ort: von klassischen <b>Batch/VBS-Pranks</b> über native <b>C++ Remakes</b> bis zu <b>Android/Kotlin</b>-Builds. Downloads nur nach Login, Uploads exklusiv für Admins.
+            </p>
+            <div class="ctas">
+              <a class="btn solid" href="#scripts">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span data-i18n="heroCtaScripts">Zum Skript-Vault</span>
+              </a>
+              <a class="btn" id="heroAdminBtn" href="#admin" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+                <span data-i18n="heroCtaAdmin">Admin Upload öffnen</span>
+              </a>
+              <a class="btn" href="#reference">
+                <span data-i18n="heroCtaRef">Referenz &amp; Builds</span>
+              </a>
+            </div>
+            <div class="meta">
+              <span>Version <b id="metaVersion">1.0.0</b></span>
+              <span>Repo <b>Labtoso/Tools</b></span>
+              <span id="metaSession">Eingeloggt als <b>—</b></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Session Card (1:1 .np) -->
+        <div class="np" aria-live="polite">
+          <div class="np-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2"/>
+              <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+            </svg>
+          </div>
+          <div class="npx">
+            <small data-i18n="npLabel">Aktive Session</small>
+            <b id="npUser">Entsperrt</b>
+            <span id="npStatus">0 Skripte verfügbar</span>
+            <div class="npbar"><i></i></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3-Column Stats Strip (.free) -->
+      <section class="free" id="stats">
+        <div class="wrap">
+          <div class="fr">
+            <b id="statScripts">0</b>
+            <span data-i18n="statScriptsDesc">Skripte &amp; Guides im entschlüsselten Vault verfügbar.</span>
+          </div>
+          <div class="fr">
+            <b>3 Stacks</b>
+            <span data-i18n="statStacksDesc">Batch/VBS, C++ Native Remakes und Android/Kotlin.</span>
+          </div>
+          <div class="fr">
+            <b id="statRole">User</b>
+            <span id="statRoleDesc">Aktuelle Berechtigungsstufe dieser Sitzung.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Architecture (.chain 3-Column) -->
+      <section class="sec" id="how">
+        <div class="wrap">
+          <div class="sh rv">
+            <div class="lab" data-i18n="howLab">Architektur &amp; Kontext</div>
+            <h2>
+              <span data-i18n="howTitle1">Drei Generationen,</span><br>
+              <em data-i18n="howTitle2">ein geschützter Vault.</em>
+            </h2>
+            <p data-i18n="howSub">
+              Strukturierte Übersicht aus den beiden Gemini-Konversationen: von den klassischen Windows-Batch-Konzepten über native C++ Remakes bis zum Kotlin-Android-Build.
+            </p>
+          </div>
+
+          <div class="chain rv">
+            <div class="flow" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="st">
+              <div class="t">01 · OLD EDITION</div>
+              <h3>Batch &amp; VBS</h3>
+              <p>Klassische Windows-Skripte auf CMD- und WScript-Basis: farbige Konsolen-Effekte, MsgBox-Ketten, Browser-Tests und Bat-to-Exe-Packaging.</p>
+              <dl>
+                <div><dt>Dateitypen</dt><dd>.bat · .vbs</dd></div>
+                <div><dt>Konsolen-UI</dt><dd>color · mode con</dd></div>
+                <div><dt>EXE-Packaging</dt><dd>SmartScreen-Hinweis</dd></div>
+              </dl>
+            </div>
+
+            <div class="st">
+              <div class="t">02 · REMAKES</div>
+              <h3>C++ Native</h3>
+              <p>Ablösung von Batch durch kompiliertes C++ ohne sichtbares Konsolenfenster, ohne .NET-Runtime-Abhängigkeit und mit sauberem Multi-Browser-Handling.</p>
+              <dl>
+                <div><dt>Subsystem</dt><dd>-mwindows / Win32</dd></div>
+                <div><dt>Abhängigkeiten</dt><dd>Standalone .exe</dd></div>
+                <div><dt>Vergleich</dt><dd>C++ vs. C#</dd></div>
+              </dl>
+            </div>
+
+            <div class="st">
+              <div class="t">03 · MOBILE</div>
+              <h3>Android &amp; Kotlin</h3>
+              <p>Mobile Umsetzung im Android SDK (API 26–34) mit PackageManager-Abfragen für Android 11+, Gradle-APK-Build und sauberem ADB-Stopp.</p>
+              <dl>
+                <div><dt>SDK-Ziel</dt><dd>minSdk 26 · target 34</dd></div>
+                <div><dt>Manifest</dt><dd>&lt;queries&gt; VIEW</dd></div>
+                <div><dt>Stopp-Befehl</dt><dd>adb force-stop</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Script Vault & Downloads (.dls) -->
+      <section class="sec" id="scripts">
+        <div class="wrap">
+          <div class="sh rv">
+            <div class="lab" data-i18n="scriptsLab">Skript-Vault</div>
+            <h2>
+              <span data-i18n="scriptsTitle1">Alle Skripte.</span><br>
+              <em data-i18n="scriptsTitle2">Direkt bereit.</em>
+            </h2>
+            <p data-i18n="scriptsSub">
+              Gefiltert nach Kategorie, lokal entschlüsselt im Browser. Neue Dateien lädt ausschließlich der Admin-Account manuell hoch.
+            </p>
+          </div>
+
+          <div class="vault-bar">
+            <div class="seg" id="catFilter" role="tablist" aria-label="Kategorien">
+              <button type="button" class="on" data-cat="all">Alle</button>
+              <button type="button" data-cat="batch">Batch / VBS</button>
+              <button type="button" data-cat="cpp">C++ Remake</button>
+              <button type="button" data-cat="android">Android / Kotlin</button>
+              <button type="button" data-cat="other">Sonstige</button>
+            </div>
+
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="scriptSearch" type="search" placeholder="Skript oder Dateiname suchen…">
+            </div>
+          </div>
+
+          <div class="dls" id="scriptList"></div>
+        </div>
+      </section>
+
+      <!-- Interactive Stack Comparison (.mix & .demo 1:1 Streyn) -->
+      <section class="sec" id="compare">
+        <div class="wrap">
+          <div class="sh rv">
+            <div class="lab" data-i18n="cmpLab">Sprachwahl</div>
+            <h2>
+              <span data-i18n="cmpTitle1">C++ oder C#?</span><br>
+              <em data-i18n="cmpTitle2">Gewichte entscheiden.</em>
+            </h2>
+            <p data-i18n="cmpSub">
+              Aus beiden Gemini-Chats abgeleitete Bewertung: Teste direkt im Ranking, welcher Stack für dein nächstes Tool am sinnvollsten ist.
+            </p>
+          </div>
+
+          <div class="mix rv">
+            <div>
+              <div class="weights">
+                <div class="wt">
+                  <span class="v p">+3</span>
+                  <div>
+                    <b>Keine Runtime-Abhängigkeit</b>
+                    <span>C++ erzeugt eigenständige Binaries ohne vorinstalliertes .NET.</span>
+                  </div>
+                </div>
+                <div class="wt">
+                  <span class="v p">+2</span>
+                  <div>
+                    <b>Kein sichtbares CMD-Fenster</b>
+                    <span>Win32-Subsystem (<code>-mwindows</code>) startet lautlos im Hintergrund.</span>
+                  </div>
+                </div>
+                <div class="wt">
+                  <span class="v p">+1</span>
+                  <div>
+                    <b>Schnelles Prototyping &amp; Editieren</b>
+                    <span>Batch/VBS lässt sich in Sekunden im Editor ändern; C# punktet bei Windows-UIs.</span>
+                  </div>
+                </div>
+                <div class="wt">
+                  <span class="v n">-1</span>
+                  <div>
+                    <b>SmartScreen bei fremden PCs</b>
+                    <span>Unsignierte EXEs lösen unter Windows standardmäßig Warnungen aus – egal ob C++, C# oder Bat-to-Exe.</span>
+                  </div>
+                </div>
+                <div class="wt">
+                  <span class="v n">-2</span>
+                  <div>
+                    <b>Plattform-Grenze (Android)</b>
+                    <span>Auf Android 11–15 ist Kotlin + Android SDK zwingend gegenüber reinem NDK-C++ im Vorteil.</span>
+                  </div>
+                </div>
+              </div>
+              <p class="fine">
+                TIOBE &amp; Stack Overflow zeigen beide Sprachen in den Top 5: C++ dominiert bei systemnahen Native-Binaries, C# bei .NET-Desktop- und Unity-Projekten.
+              </p>
+            </div>
+
+            <div class="demo">
+              <div class="dh">
+                <h3>Stack-Gewichtung testen</h3>
+                <button type="button" id="resetRank">Zurücksetzen</button>
+              </div>
+              <p class="hint">Bewerte einen Stack hoch (+3), als getestet (+1) oder runter (-2) – die Rangliste sortiert sich live neu.</p>
+              <div class="list" id="rankList"></div>
+              <div class="keys">
+                <span>▲ Favorit (+3)</span>
+                <span>✓ Getestet (+1)</span>
+                <span>▼ Abwerten (-2)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Reference & Build Guides (.tabs & .term 1:1 Streyn) -->
+      <section class="sec" id="reference">
+        <div class="wrap">
+          <div class="sh rv">
+            <div class="lab" data-i18n="refLab">Referenz &amp; Builds</div>
+            <h2>
+              <span data-i18n="refTitle1">Kommandos,</span><br>
+              <em data-i18n="refTitle2">ohne Suchen.</em>
+            </h2>
+            <p data-i18n="refSub">
+              Kompakte Befehlsreferenz für lokale Tests, C++-Kompilierung, Android-APK-Builds, sauberes Beenden und den Admin-Sync.
+            </p>
+          </div>
+
+          <div class="tabs" id="refTabs" role="tablist">
+            <button type="button" class="on" data-tab="batch">Batch / VBS</button>
+            <button type="button" data-tab="cpp">C++ Build</button>
+            <button type="button" data-tab="android">Android APK</button>
+            <button type="button" data-tab="stop">Notfall-Stopp</button>
+            <button type="button" data-tab="sync">GitHub Sync</button>
+          </div>
+
+          <!-- Pane: Batch -->
+          <div class="pane on" data-pane="batch">
+            <div class="term">
+              <div class="term-h">
+                <span>cmd.exe :: batch-reference</span>
+                <button type="button" class="copy-term">Kopieren</button>
+              </div>
+              <pre data-cmd>:: Basis-Setup &amp; Farben
+@echo off
+title Labtoso Demo
+color 0a
+mode con: cols=100 lines=30
+
+:: VBS MsgBox-Codes (Icon + Buttons)
+:: 0+16 = OK + Kritischer Fehler
+:: 0+48 = OK + Warnung
+:: 4+32 = Ja/Nein + Fragezeichen
+:: 0+64 = OK + Info
+
+:: Notepad++ Produktiv-Shortcuts
+:: Alt + Shift + Pfeil hoch/runter = Column Mode (Massen-Kommentar ::)
+:: Strg + D                        = Zeile duplizieren</pre>
+            </div>
+            <ol class="steps">
+              <li><b>UTF-8 / ANSI beachten:</b> Batch-Dateien sauber als <code>ANSI</code> oder mit <code>chcp 65001</code> speichern, damit Umlaute in CMD korrekt erscheinen.</li>
+              <li><b>Temporäre Dateien aufräumen:</b> Wenn ein Test eine <code>.vbs</code> in <code>%temp%</code> anlegt, am Ende immer per <code>del "%temp%\datei.vbs"</code> entfernen.</li>
+              <li><b>SmartScreen einplanen:</b> Konvertierte <code>.exe</code>-Dateien ohne Code-Signing-Zertifikat lösen auf fremden Windows-PCs immer SmartScreen aus.</li>
+            </ol>
+          </div>
+
+          <!-- Pane: C++ -->
+          <div class="pane" data-pane="cpp">
+            <div class="term">
+              <div class="term-h">
+                <span>powershell :: mingw-g++</span>
+                <button type="button" class="copy-term">Kopieren</button>
+              </div>
+              <pre data-cmd># Standalone Win32 Binary ohne Konsolenfenster bauen
+g++ -O2 -std=c++17 main.cpp -o ToolRemake.exe -mwindows -static
+
+# Mit eigenem .ico Icon über windres einbetten:
+windres resource.rc -O coff -o resource.res
+g++ -O2 -std=c++17 main.cpp resource.res -o ToolRemake.exe -mwindows -static</pre>
+            </div>
+            <ol class="steps">
+              <li><b>Subsystem wählen:</b> <code>-mwindows</code> (MinGW) bzw. <code>/SUBSYSTEM:WINDOWS</code> (MSVC) verhindert das Aufblitzen einer schwarzen CMD-Konsole.</li>
+              <li><b>Statisch linken:</b> Mit <code>-static</code> laufen <code>libgcc</code> und <code>libstdc++</code> ohne externe DLLs auf jedem Windows-System.</li>
+              <li><b>Browser-Parameter trennen:</b> Bei Edge/Chrome URLs als sauber getrennte Prozess-Argumente übergeben, damit sie nicht in einer Adresszeile landen.</li>
+            </ol>
+          </div>
+
+          <!-- Pane: Android -->
+          <div class="pane" data-pane="android">
+            <div class="term">
+              <div class="term-h">
+                <span>bash :: gradle &amp; adb</span>
+                <button type="button" class="copy-term">Kopieren</button>
+              </div>
+              <pre data-cmd># Debug-APK per Gradle CLI bauen
+./gradlew assembleDebug
+
+# Ausgabe:
+# app/build/outputs/apk/debug/app-debug.apk
+
+# Auf Testgerät installieren &amp; bei Bedarf stoppen
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am force-stop de.labtoso.browseropener</pre>
+            </div>
+            <ol class="steps">
+              <li><b>Android 11+ Sichtbarkeit:</b> In <code>AndroidManifest.xml</code> muss ein <code>&lt;queries&gt;</code>-Block für <code>ACTION_VIEW</code> + <code>BROWSABLE</code> + <code>https</code> stehen.</li>
+              <li><b>Ziel-SDKs:</b> Projekt mit <code>minSdk 26</code> und <code>targetSdk 34</code> in Android Studio („No Activity“) anlegen.</li>
+              <li><b>Sauber beenden:</b> Jederzeit sofort per <code>adb shell am force-stop</code> oder über Android App-Info → „Beenden erzwingen“.</li>
+            </ol>
+          </div>
+
+          <!-- Pane: Stop -->
+          <div class="pane" data-pane="stop">
+            <div class="term">
+              <div class="term-h">
+                <span>win+r :: emergency-stop</span>
+                <button type="button" class="copy-term">Kopieren</button>
+              </div>
+              <pre data-cmd>:: Laufende VBS-Skripte (WScript) sofort stoppen
+taskkill /f /im wscript.exe
+
+:: Laufende CMD-Testfenster stoppen
+taskkill /f /im cmd.exe
+
+:: Android Test-App via ADB stoppen
+adb shell am force-stop de.labtoso.browseropener</pre>
+            </div>
+            <ol class="steps">
+              <li><b>Vor jedem Test prüfen:</b> Halte den passenden Stopp-Befehl direkt bereit und teste neue Skripte bevorzugt in einer VM oder Sandbox.</li>
+              <li><b>Win + R Direktaufruf:</b> Über <code>Win + R</code> lässt sich <code>taskkill /f /im wscript.exe</code> jederzeit ohne Mausklicks absetzen.</li>
+              <li><b>Kein Autostart:</b> Lege Test-Skripte niemals im Windows-Startup-Ordner ab, damit ein Neustart immer einen sauberen Zustand herstellt.</li>
+            </ol>
+          </div>
+
+          <!-- Pane: GitHub Sync -->
+          <div class="pane" data-pane="sync">
+            <div class="term">
+              <div class="term-h">
+                <span>git :: Labtoso/Tools</span>
+                <button type="button" class="copy-term">Kopieren</button>
+              </div>
+              <pre data-cmd># Lokal in p:\KI\Websites\Tools versionieren &amp; pushen
+git add .
+git commit -m "Update scripts vault"
+git push origin main
+
+# GitHub Actions (.github/workflows/static.yml)
+# -> baut &amp; deployt automatisch auf GitHub Pages</pre>
+            </div>
+            <ol class="steps">
+              <li><b>Direkt im Browser pushen:</b> Als Admin kannst du im Admin-Studio einen GitHub Fine-Grained Token (nur <code>Labtoso/Tools</code>, <code>Contents: Read &amp; Write</code>) lokal speichern.</li>
+              <li><b>Verschlüsselter Commit:</b> Beim Klick auf „Auf GitHub pushen“ wird nur die <b>AES-256-GCM</b>-verschlüsselte <code>data/vault.enc.json</code> aktualisiert.</li>
+              <li><b>Auto-Deploy:</b> Jeder Push auf <code>main</code> triggert <code>static.yml</code> und schaltet neue Skripte automatisch für eingeloggte User frei.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           ADMIN CONTROL STUDIO (Strictly hidden for normal users)
+           ========================================================= -->
+      <section class="sec" id="admin" hidden>
+        <div class="wrap">
+          <div class="sh">
+            <div class="lab">Admin-Bereich · Vollzugriff</div>
+            <h2>
+              Skripte hochladen,<br>
+              <em>Versionen steuern.</em>
+            </h2>
+            <p>
+              Nur sichtbar mit Admin-Rechten. Lade Skripte manuell hoch, bearbeite Metadaten, verwalte Zugänge und synchronisiere verschlüsselt ins GitHub-Repo <code>Labtoso/Tools</code>.
+            </p>
+          </div>
+
+          <div class="status-banner" id="syncBanner">
+            <span id="syncStatusText">Vault-Status: Synchronisiert mit Repository</span>
+            <div class="dl-actions">
+              <button class="btn sm" type="button" id="exportVaultBtn">vault.enc.json exportieren</button>
+              <button class="btn sm solid" type="button" id="quickPushBtn">Auf GitHub pushen</button>
+            </div>
+          </div>
+
+          <div class="admin-grid">
+            <!-- Left: Upload / Edit Form -->
+            <div class="admin-card">
+              <h3 id="uploadFormHeading">Neues Skript manuell hochladen</h3>
+              <p class="card-sub">Datei per Drag &amp; Drop wählen (.bat, .vbs, .cpp, .cs, .kt, .exe, .apk, .zip, .md …) oder Code direkt eingeben.</p>
+
+              <form id="uploadForm">
+                <input type="hidden" id="editScriptId" value="">
+
+                <div class="dropzone" id="dropzone" tabindex="0" role="button">
+                  <input type="file" id="fileInput" hidden>
+                  <b id="dropTitle">Datei hier ablegen oder klicken</b>
+                  <span id="dropMeta">Unterstützt Text-Skripte &amp; Binärdateien (lokal in IndexedDB, verschlüsselt im Export)</span>
+                </div>
+
+                <div class="form-2col">
+                  <div class="field">
+                    <label for="fTitle">Titel *</label>
+                    <input id="fTitle" type="text" placeholder="z. B. Browser-Opener C++" required>
+                  </div>
+                  <div class="field">
+                    <label for="fFilename">Dateiname *</label>
+                    <input id="fFilename" type="text" placeholder="z. B. browser_opener.cpp" required>
+                  </div>
+                </div>
+
+                <div class="form-2col">
+                  <div class="field">
+                    <label for="fCategory">Kategorie</label>
+                    <select id="fCategory">
+                      <option value="batch">Batch / VBS</option>
+                      <option value="cpp">C++ Remake</option>
+                      <option value="android">Android / Kotlin</option>
+                      <option value="other">Sonstige</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="fVersion">Version</label>
+                    <input id="fVersion" type="text" value="1.0.0" placeholder="1.0.0">
+                  </div>
+                </div>
+
+                <div class="form-2col">
+                  <div class="field">
+                    <label for="fPlatform">Plattform</label>
+                    <input id="fPlatform" type="text" value="Windows" placeholder="Windows / Android">
+                  </div>
+                  <div class="field">
+                    <label for="fVisibility">Sichtbarkeit</label>
+                    <select id="fVisibility">
+                      <option value="public">Für User &amp; Admin sichtbar</option>
+                      <option value="admin">Nur für Admin sichtbar</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="fDesc">Beschreibung</label>
+                  <input id="fDesc" type="text" placeholder="Kurzbeschreibung, Funktion oder Build-Hinweis">
+                </div>
+
+                <div class="field">
+                  <label for="fStop">Stopp- / Beenden-Hinweis</label>
+                  <input id="fStop" type="text" placeholder="z. B. Strg + C oder taskkill /f /im wscript.exe">
+                </div>
+
+                <div class="field" id="codeFieldWrap">
+                  <label for="fContent">Skript-Inhalt (bei Textdateien direkt editierbar)</label>
+                  <textarea id="fContent" placeholder="@echo off&#10;..."></textarea>
+                </div>
+
+                <div class="admin-actions">
+                  <button class="btn solid sm" type="submit" id="saveScriptBtn">Im Vault speichern</button>
+                  <button class="btn sm" type="button" id="cancelEditBtn" hidden>Bearbeitung abbrechen</button>
+                </div>
+                <div class="form-ok" id="uploadSuccess" hidden></div>
+                <div class="form-err" id="uploadError" hidden></div>
+              </form>
+            </div>
+
+            <!-- Right: GitHub Auto-Push + Passwords + Version History -->
+            <div style="display:flex;flex-direction:column;gap:24px;">
+              <!-- GitHub Auto-Publish -->
+              <div class="admin-card">
+                <h3>GitHub Auto-Push</h3>
+                <p class="card-sub">Optional: Speichere deinen GitHub Token (<code>Contents: Write</code> für <code>Labtoso/Tools</code>) lokal im Admin-Browser, um Uploads direkt zu veröffentlichen.</p>
+                <div class="form-2col">
+                  <div class="field">
+                    <label for="ghRepo">Repository</label>
+                    <input id="ghRepo" type="text" value="Labtoso/Tools">
+                  </div>
+                  <div class="field">
+                    <label for="ghBranch">Branch</label>
+                    <input id="ghBranch" type="text" value="main">
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="ghToken">GitHub Personal Access Token (nur lokal gespeichert)</label>
+                  <input id="ghToken" type="password" placeholder="github_pat_...">
+                </div>
+                <div class="admin-actions">
+                  <button class="btn sm" type="button" id="saveGhBtn">Token speichern</button>
+                  <button class="btn sm accent-btn" type="button" id="pushGhBtn">Vault + Auth pushen</button>
+                </div>
+                <div class="form-ok" id="ghOk" hidden></div>
+                <div class="form-err" id="ghErr" hidden></div>
+              </div>
+
+              <!-- User & Password Management -->
+              <div class="admin-card">
+                <h3>Zugänge &amp; Passwörter</h3>
+                <p class="card-sub">Ändert das Passwort per PBKDF2-Key-Wrapping (erzeugt neue <code>data/auth.json</code>).</p>
+                <div class="form-2col">
+                  <div class="field">
+                    <label for="pwTargetUser">Account</label>
+                    <select id="pwTargetUser">
+                      <option value="user">user (Standard-User)</option>
+                      <option value="admin">admin (Administrator)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pwNewVal">Neues Passwort</label>
+                    <input id="pwNewVal" type="password" placeholder="Mind. 8 Zeichen">
+                  </div>
+                </div>
+                <div class="admin-actions">
+                  <button class="btn sm" type="button" id="updatePwBtn">Passwort aktualisieren</button>
+                  <button class="btn sm" type="button" id="exportAuthBtn">auth.json exportieren</button>
+                </div>
+                <div class="form-ok" id="pwOk" hidden></div>
+                <div class="form-err" id="pwErr" hidden></div>
+              </div>
+
+              <!-- Local Version Snapshots -->
+              <div class="admin-card">
+                <h3>Lokale Versions-Historie</h3>
+                <p class="card-sub">Jede Änderung wird lokal als Snapshot gesichert (1-Klick-Rollback).</p>
+                <ul class="version-list" id="versionList"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ / Notes (.notes 1:1 Streyn) -->
+      <section class="sec" id="faq">
+        <div class="wrap">
+          <div class="sh rv">
+            <div class="lab">Hinweise</div>
+            <h2>Häufige Fragen.</h2>
+            <p>Wichtige technische Fakten zur Static-Pages-Architektur, Verschlüsselung und zu Windows SmartScreen.</p>
+          </div>
+
+          <div class="notes rv">
+            <div>
+              <h4>Warum kann ohne Login nichts heruntergeladen werden?</h4>
+              <p>Alle Skript-Inhalte liegen AES-256-GCM-verschlüsselt in <code>data/vault.enc.json</code>. Erst nach gültigem Login wird der Vault-Schlüssel via PBKDF2 lokal im Browser entsperrt.</p>
+            </div>
+            <div>
+              <h4>Was ist der Unterschied zwischen User und Admin?</h4>
+              <p>Der <b>User</b>-Account darf freigegebene Skripte ansehen und herunterladen. Nur der <b>Admin</b>-Account kann Dateien hochladen, bearbeiten, verstecken, löschen, Passwörter ändern und auf GitHub pushen.</p>
+            </div>
+            <div>
+              <h4>Wie bleiben Admin-Uploads auf GitHub Pages dauerhaft?</h4>
+              <p>Uploads landen sofort in der lokalen IndexedDB des Browsers. Über „Auf GitHub pushen“ (mit Fine-Grained Token) oder Export von <code>data/vault.enc.json</code> ins lokale Repo <code>p:\KI\Websites\Tools</code> gehen sie für alle live.</p>
+            </div>
+            <div>
+              <h4>Warum meldet Windows SmartScreen unsignierte EXEs?</h4>
+              <p>Unsignierte Windows-Binaries haben ohne Code-Signing-Zertifikat oder hohe Download-Reputation standardmäßig eine SmartScreen-Warnung – das gilt für Bat-to-Exe genauso wie für C++ und C#.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer (1:1 Streyn) -->
+    <footer>
+      <div class="wrap">
+        <a class="word" href="#top" aria-label="Labtoso Tools">
+          <span class="disc" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="14.25" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M10.5 11.5L15.2 16L10.5 20.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M16.8 20.5H22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="wm-text">Tools</span>
+        </a>
+        <div class="fl">
+          <a href="https://github.com/Labtoso/Tools" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://musik.labtoso.de" target="_blank" rel="noopener">Labtoso Musik</a>
+          <a href="https://labtoso.de/impressum" target="_blank" rel="noopener">Impressum</a>
+          <span>© LabtosoStudios</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Scrim & Slide-Over Settings Drawer (1:1 Streyn) -->
+  <div class="scrim" id="scrim"></div>
+  <aside class="panel" id="settingsPanel" aria-label="Einstellungen">
+    <div class="panel-h">
+      <h3 data-i18n="setTitle">Einstellungen</h3>
+      <button class="x" id="closeSettings" type="button" aria-label="Schließen">✕</button>
+    </div>
+
+    <div class="opt">
+      <div class="lbl" data-i18n="setLang">Sprache</div>
+      <div class="choice" id="langChoice">
+        <button type="button" data-lang="de" class="on">Deutsch</button>
+        <button type="button" data-lang="en">English</button>
+      </div>
+    </div>
+
+    <div class="opt">
+      <div class="lbl" data-i18n="setAccent">Akzentfarbe</div>
+      <div class="choice" id="accentChoice">
+        <button type="button" data-accent="blue" class="on">
+          <i style="background:#5b84ff"></i> Blue
+        </button>
+        <button type="button" data-accent="green">
+          <i style="background:#2fc77c"></i> Green
+        </button>
+        <button type="button" data-accent="purple">
+          <i style="background:#9b7bff"></i> Purple
+        </button>
+      </div>
+    </div>
+
+    <div class="opt" id="settingsSessionOpt" hidden>
+      <div class="lbl">Sitzung</div>
+      <button class="btn sm danger" type="button" id="panelLogoutBtn" style="width:100%;">Abmelden &amp; Vault sperren</button>
+    </div>
+
+    <small>
+      Labtoso Tools · LabtosoStudios ·
+      <a class="legal" href="https://labtoso.de/impressum" target="_blank" rel="noopener">Impressum</a>
+    </small>
+  </aside>
+
+  <!-- Code / Script Preview Modal -->
+  <div class="modal" id="previewModal" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+      <div class="modal-h">
+        <div>
+          <h3 id="pmTitle">Skript-Vorschau</h3>
+          <small id="pmMeta">—</small>
+        </div>
+        <button class="x" id="closePreview" type="button" aria-label="Schließen">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="term">
+          <div class="term-h">
+            <span id="pmFilename">script.bat</span>
+            <button type="button" id="pmCopyBtn">Code kopieren</button>
+          </div>
+          <pre id="pmCode"></pre>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span id="pmStop" style="font:13px var(--mono);color:var(--muted);"></span>
+        <button class="btn sm solid" type="button" id="pmDownloadBtn">Herunterladen</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
