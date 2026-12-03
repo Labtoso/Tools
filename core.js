@@ -110,13 +110,16 @@ window.ToolsCore = (() => {
     return new TextEncoder().encode(script.content || '').length;
   }
 
-  function saveSessionCookie(session, rawVaultKey, remember = true) {
+  function saveSessionCookie(session, rawVaultKey, remember = true, ghToken = '') {
     const payload = {
       username: session.username,
       role: session.role,
       displayName: session.displayName || session.username,
       vk: bytesToB64(rawVaultKey),
     };
+    if (session.role === 'admin' && ghToken) {
+      payload.gt = bytesToB64(new TextEncoder().encode(ghToken));
+    }
     const rawB64 = bytesToB64(new TextEncoder().encode(JSON.stringify(payload)));
     const encoded = encodeURIComponent(rawB64);
     const secure = location.protocol === 'https:' ? '; Secure' : '';
@@ -143,6 +146,7 @@ window.ToolsCore = (() => {
           displayName: obj.displayName || obj.username,
         },
         rawVaultKey: b64ToBytes(obj.vk),
+        ghToken: obj.gt ? new TextDecoder().decode(b64ToBytes(obj.gt)) : '',
       };
     } catch {
       return null;
@@ -216,6 +220,26 @@ window.ToolsCore = (() => {
       iterations,
       wrappedKey: bytesToB64(ct),
     };
+  }
+
+  async function encryptSecretWithPassword(secretText, password, iterations = 150000) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const kek = await deriveKek(password, salt, iterations);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, kek, new TextEncoder().encode(secretText));
+    return {
+      salt: bytesToB64(salt),
+      iv: bytesToB64(iv),
+      iterations,
+      ciphertext: bytesToB64(ct),
+    };
+  }
+
+  async function decryptSecretWithPassword(encObj, password) {
+    if (!encObj || !encObj.salt || !encObj.iv || !encObj.ciphertext) return '';
+    const kek = await deriveKek(password, b64ToBytes(encObj.salt), encObj.iterations || 150000);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(encObj.iv) }, kek, b64ToBytes(encObj.ciphertext));
+    return new TextDecoder().decode(pt);
   }
 
   async function decryptVaultDoc(rawVaultKey, encDoc) {
@@ -487,6 +511,8 @@ window.ToolsCore = (() => {
     clearSessionCookie,
     unwrapVaultKey,
     wrapVaultKey,
+    encryptSecretWithPassword,
+    decryptSecretWithPassword,
     decryptVaultDoc,
     encryptVaultDoc,
     idbGet,
