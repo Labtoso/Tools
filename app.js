@@ -70,6 +70,11 @@
 
   let stopHeroCanvas = null;
 
+  function applyTheme(theme) {
+    const key = C.applyTheme(theme);
+    $$('#themeChoice button').forEach((b) => b.classList.toggle('on', b.dataset.theme === key));
+  }
+
   function applyAccent(accent) {
     state.accent = C.applyAccentColor(accent);
     $$('#accentChoice button').forEach((b) => b.classList.toggle('on', b.dataset.accent === state.accent));
@@ -297,25 +302,70 @@
       shotsWrap.innerHTML = '';
     }
 
+    const releases = Array.isArray(script.releases) ? script.releases : [];
     const updates = Array.isArray(script.updates) ? script.updates : [];
     const clWrap = $('#dmChangelog');
     const clList = $('#dmChangelogList');
-    if (updates.length) {
+
+    $('#dmDownloadBtn').textContent = releases.length
+      ? `Download (${C.formatVersion(script.version || '1.0.0')} · Latest)`
+      : 'Download';
+
+    if (releases.length || updates.length) {
       clWrap.hidden = false;
-      clList.innerHTML = updates
-        .map(
-          (u) => `
+      const rows = [];
+
+      rows.push(`
+        <li>
+          <div class="changelog-row">
+            <div style="min-width:0;flex:1;">
+              <div class="changelog-head">
+                <span class="yours acc">${C.escHtml(C.formatVersion(script.version || '1.0.0'))} · Latest</span>
+                ${updates[0]?.type ? `<span class="yours">${C.escHtml(updates[0].type)}</span>` : ''}
+                <small>${C.formatDate(script.updatedAt, state.lang)}</small>
+              </div>
+              <div>${C.escHtml(updates[0]?.notes || script.filename)}</div>
+            </div>
+            <button type="button" class="changelog-dl" data-dl-rel="latest">Download</button>
+          </div>
+        </li>
+      `);
+
+      releases.forEach((rel, idx) => {
+        const relSize = C.formatBytes(C.getScriptByteSize(rel));
+        rows.push(`
+          <li>
+            <div class="changelog-row">
+              <div style="min-width:0;flex:1;">
+                <div class="changelog-head">
+                  <span class="yours">${C.escHtml(C.formatVersion(rel.version || '1.0.0'))}</span>
+                  ${rel.updateType ? `<span class="yours">${C.escHtml(rel.updateType)}</span>` : ''}
+                  <small>${C.escHtml(rel.filename || '')} · ${relSize} · ${C.formatDate(rel.archivedAt || rel.updatedAt, state.lang)}</small>
+                </div>
+                ${rel.notes ? `<div>${C.escHtml(rel.notes)}</div>` : ''}
+              </div>
+              <button type="button" class="changelog-dl" data-dl-rel="${idx}">Download</button>
+            </div>
+          </li>
+        `);
+      });
+
+      if (!releases.length && updates.length > 1) {
+        updates.slice(1).forEach((u) => {
+          rows.push(`
             <li>
               <div class="changelog-head">
-                <span class="yours acc">${C.escHtml(C.formatVersion(u.version))}</span>
+                <span class="yours">${C.escHtml(C.formatVersion(u.version))}</span>
                 <span class="yours">${C.escHtml(u.type || 'Update')}</span>
                 <small>${C.formatDate(u.date, state.lang)}</small>
               </div>
               <div>${C.escHtml(u.notes || '')}</div>
             </li>
-          `
-        )
-        .join('');
+          `);
+        });
+      }
+
+      clList.innerHTML = rows.join('');
     } else {
       clWrap.hidden = true;
       clList.innerHTML = '';
@@ -481,6 +531,7 @@
 
   async function init() {
     document.title = 'Labtoso Tools — Login';
+    applyTheme(C.applyStoredTheme());
     const storedAccent = C.applyStoredAccent();
     applyAccent(storedAccent);
     applyLang(state.lang);
@@ -506,6 +557,11 @@
     $('#accentChoice').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-accent]');
       if (btn) applyAccent(btn.dataset.accent);
+    });
+
+    $('#themeChoice').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-theme]');
+      if (btn) applyTheme(btn.dataset.theme);
     });
 
     $('#burger').addEventListener('click', () => $('#sheet').classList.toggle('open'));
@@ -612,6 +668,19 @@
       if (!btn || !state.vault) return;
       const target = state.vault.scripts.find((x) => x.id === btn.dataset.openRef);
       if (target) openDetailModal(target);
+    });
+
+    $('#dmChangelogList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-dl-rel]');
+      if (!btn || !state.vault) return;
+      const s = state.vault.scripts.find((x) => x.id === state.detailScriptId);
+      if (!s) return;
+      if (btn.dataset.dlRel === 'latest') {
+        C.downloadScript(s);
+        return;
+      }
+      const rel = Array.isArray(s.releases) ? s.releases[Number(btn.dataset.dlRel)] : null;
+      if (rel) C.downloadScript(rel);
     });
 
     $('#closePreview').addEventListener('click', () => setPreviewOpen(false));

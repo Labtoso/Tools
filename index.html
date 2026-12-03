@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Schibsted+Grotesk:wght@400..700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <header class="bar" id="bar">
@@ -293,6 +293,21 @@
       </div>
     </div>
 
+    <div class="opt">
+      <div class="lbl" data-i18n="setTheme">Theme</div>
+      <div class="choice" id="themeChoice">
+        <button type="button" data-theme="obsidian" class="on">
+          <i style="background:#1a1a1d;border:1px solid #3a3a40"></i> Obsidian
+        </button>
+        <button type="button" data-theme="sequoia">
+          <i style="background:#261f1b;border:1px solid #4a3d35"></i> Sequoia
+        </button>
+        <button type="button" data-theme="nordica">
+          <i style="background:#17202a;border:1px solid #354759"></i> Nordica
+        </button>
+      </div>
+    </div>
+
     <div class="opt" id="settingsSessionOpt" hidden>
       <div class="lbl">Zugang</div>
       <button class="btn sm danger" type="button" id="panelLogoutBtn" style="width:100%;">Abmelden</button>
@@ -321,7 +336,7 @@
         <div class="detail-meta" id="dmMeta"></div>
         <div class="detail-shots" id="dmShots" hidden></div>
         <div class="detail-changelog" id="dmChangelog" hidden>
-          <h4>Updates</h4>
+          <h4>Versionen &amp; Updates</h4>
           <ul class="changelog-list" id="dmChangelogList"></ul>
         </div>
       </div>
@@ -370,7 +385,7 @@
     <div class="lb-c" id="lbCounter">1 / 1</div>
   </div>
 
-  <script src="core.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="core.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

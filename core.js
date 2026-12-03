@@ -373,6 +373,27 @@ window.ToolsCore = (() => {
     silver: { hex: '#d4d4d8', rgb: '212, 212, 216', ink: '#0b0b0c' },
   };
 
+  const THEMES = {
+    obsidian: { bg: '#0b0b0c', bg2: '#131315', bg3: '#1a1a1d', line: '#222225', line2: '#2e2e33', paper: '#ededee', muted: '#a1a1a8', dim: '#6c6c74' },
+    sequoia: { bg: '#100e0d', bg2: '#181513', bg3: '#221d1a', line: '#2b2420', line2: '#3b322c', paper: '#f3ede6', muted: '#b0a499', dim: '#7c7066' },
+    nordica: { bg: '#0c0f13', bg2: '#13181f', bg3: '#1b222c', line: '#212b36', line2: '#2f3c4a', paper: '#eef2f6', muted: '#98a6b5', dim: '#667586' },
+  };
+
+  function applyTheme(theme) {
+    const key = THEMES[theme] ? theme : 'obsidian';
+    const def = THEMES[key];
+    localStorage.setItem('tools_theme', key);
+    const root = document.documentElement;
+    if (key === 'obsidian') root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', key);
+    Object.entries(def).forEach(([k, v]) => root.style.setProperty(`--${k}`, v));
+    return key;
+  }
+
+  function applyStoredTheme() {
+    return applyTheme(localStorage.getItem('tools_theme') || 'obsidian');
+  }
+
   function applyAccentColor(accent) {
     const key = ACCENTS[accent] ? accent : 'amber';
     const def = ACCENTS[key];
@@ -424,62 +445,175 @@ window.ToolsCore = (() => {
       return getComputedStyle(document.documentElement).getPropertyValue('--acc-rgb').trim() || '224, 145, 69';
     }
 
-    function frame() {
-      t += 0.0065;
-      mx += (tx - mx) * 0.04;
-      my += (ty - my) * 0.04;
-      ctx.clearRect(0, 0, w, h);
+    function getThemeKey() {
+      return document.documentElement.getAttribute('data-theme') || 'obsidian';
+    }
 
-      const rgb = getAccentRgb();
-      const startX = w > 1000 ? w * 0.34 : -40;
-      const spanX = w - startX + 80;
-      const baseY = h * 0.54;
-      const rows = 28;
-      const cols = 64;
+    function drawObsidian(rgb) {
+      const startX = w > 1000 ? w * 0.28 : -40;
+      const spanX = w - startX + 100;
+      const baseY = h * 0.52;
+      const rows = 32;
+      const cols = 72;
 
       const glow = ctx.createRadialGradient(
-        w * 0.72 + mx * 0.8,
-        h * 0.48 + my * 0.8,
-        12,
+        w * 0.72 + mx * 0.9,
+        h * 0.48 + my * 0.9,
+        14,
         w * 0.72,
         h * 0.48,
-        Math.min(w, h) * 0.58
+        Math.min(w, h) * 0.62
       );
-      glow.addColorStop(0, `rgba(${rgb}, 0.22)`);
-      glow.addColorStop(0.45, `rgba(${rgb}, 0.07)`);
-      glow.addColorStop(1, 'rgba(11, 11, 12, 0)');
+      glow.addColorStop(0, `rgba(${rgb}, 0.24)`);
+      glow.addColorStop(0.48, `rgba(${rgb}, 0.07)`);
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
 
       for (let r = 0; r < rows; r++) {
         const rn = r / (rows - 1);
         const depth = (rn - 0.5) * 2;
-        const yOffset = depth * Math.min(h * 0.36, 250);
-        const isHeroLine = r === 9 || r === 13 || r === 14 || r === 19;
+        const yOffset = depth * Math.min(h * 0.42, 300);
+        const isHeroLine = r === 9 || r === 14 || r === 15 || r === 22;
 
         ctx.beginPath();
         for (let c = 0; c <= cols; c++) {
           const cn = c / cols;
-          const x = startX + cn * spanX + depth * 46 + mx * (0.3 + rn * 0.7);
-          const wave1 = Math.sin(cn * 5.2 + t + rn * 2.5) * 38;
-          const wave2 = Math.cos(cn * 3.1 - t * 0.8 + rn * 3.9) * 24;
-          const ridge = Math.exp(-Math.pow((cn - 0.58) * 3.0, 2)) * Math.sin(rn * Math.PI) * -64;
-          const y = baseY + yOffset + (wave1 + wave2 + ridge) * (0.45 + Math.sin(rn * Math.PI) * 0.78) + my * (0.2 + rn * 0.6);
-
+          const x = startX + cn * spanX + depth * 52 + mx * (0.3 + rn * 0.8);
+          const wave1 = Math.sin(cn * 5.0 + t + rn * 2.4) * 44;
+          const wave2 = Math.cos(cn * 2.9 - t * 0.75 + rn * 3.8) * 28;
+          const ridge = Math.exp(-Math.pow((cn - 0.56) * 2.8, 2)) * Math.sin(rn * Math.PI) * -78;
+          const y = baseY + yOffset + (wave1 + wave2 + ridge) * (0.45 + Math.sin(rn * Math.PI) * 0.85) + my * (0.2 + rn * 0.7);
           if (c === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
 
         const edgeFade = Math.sin(rn * Math.PI);
         if (isHeroLine) {
-          ctx.strokeStyle = `rgba(${rgb}, ${(0.4 + edgeFade * 0.45).toFixed(3)})`;
-          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = `rgba(${rgb}, ${(0.42 + edgeFade * 0.46).toFixed(3)})`;
+          ctx.lineWidth = 1.65;
         } else {
           ctx.strokeStyle = `rgba(237, 237, 238, ${(0.07 + edgeFade * 0.16).toFixed(3)})`;
           ctx.lineWidth = 1;
         }
         ctx.stroke();
       }
+    }
+
+    function drawSequoia(rgb) {
+      const layers = 14;
+      const startX = w > 1000 ? w * 0.18 : -40;
+      const spanX = w - startX + 80;
+
+      const sun = ctx.createRadialGradient(
+        w * 0.78 + mx * 0.7,
+        h * 0.24 + my * 0.7,
+        16,
+        w * 0.78,
+        h * 0.24,
+        Math.max(w, h) * 0.65
+      );
+      sun.addColorStop(0, `rgba(${rgb}, 0.28)`);
+      sun.addColorStop(0.4, `rgba(${rgb}, 0.08)`);
+      sun.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, w, h);
+
+      for (let i = 0; i < layers; i++) {
+        const ln = i / (layers - 1);
+        const baseY = h * (0.22 + ln * 0.72) + my * (0.2 + ln * 0.75);
+        const amp = 46 + (1 - ln) * 44;
+        const speed = t * (0.55 + ln * 0.35);
+
+        ctx.beginPath();
+        ctx.moveTo(startX, h + 40);
+        for (let c = 0; c <= 64; c++) {
+          const cn = c / 64;
+          const x = startX + cn * spanX + mx * (0.15 + ln * 0.65);
+          const slope = (1 - cn) * 90 * (0.6 - ln * 0.3);
+          const dune =
+            Math.sin(cn * 3.8 + speed + i * 0.9) * amp * 0.55 +
+            Math.sin(cn * 7.2 - speed * 0.6 + i * 1.7) * amp * 0.22 +
+            Math.exp(-Math.pow((cn - (0.62 - ln * 0.14)) * 2.6, 2)) * (-72 - ln * 24);
+          const y = baseY + slope + dune;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w + 80, h + 40);
+        ctx.closePath();
+
+        const fillAlpha = 0.045 + ln * 0.055;
+        ctx.fillStyle = `rgba(24, 21, 19, ${fillAlpha.toFixed(3)})`;
+        ctx.fill();
+
+        const isCrest = i === 3 || i === 7 || i === 11;
+        ctx.strokeStyle = isCrest
+          ? `rgba(${rgb}, ${(0.38 + ln * 0.42).toFixed(3)})`
+          : `rgba(243, 237, 230, ${(0.06 + (1 - Math.abs(ln - 0.5)) * 0.14).toFixed(3)})`;
+        ctx.lineWidth = isCrest ? 1.6 : 0.95;
+        ctx.stroke();
+      }
+    }
+
+    function drawNordica(rgb) {
+      const cx = (w > 1000 ? w * 0.68 : w * 0.52) + mx * 0.9;
+      const cy = h * 0.52 + my * 0.7;
+      const rx = Math.min(w * 0.42, 460);
+      const ry = Math.min(h * 0.44, 340);
+
+      const aurora = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(rx, ry) * 1.35);
+      aurora.addColorStop(0, `rgba(${rgb}, 0.26)`);
+      aurora.addColorStop(0.5, `rgba(${rgb}, 0.06)`);
+      aurora.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aurora;
+      ctx.fillRect(0, 0, w, h);
+
+      const ribbons = 22;
+      const steps = 160;
+      for (let r = 0; r < ribbons; r++) {
+        const rn = r / (ribbons - 1);
+        const phase = rn * 0.85;
+        const scale = 0.42 + rn * 0.68;
+        const isAccent = r === 5 || r === 12 || r === 18;
+
+        ctx.beginPath();
+        for (let s = 0; s <= steps; s++) {
+          const u = (s / steps) * Math.PI * 2;
+          const x =
+            cx +
+            Math.sin(u * 2 + t * 0.9 + phase) * rx * scale * 0.78 +
+            Math.cos(u * 3 - t * 0.55 + phase * 1.4) * rx * 0.28;
+          const y =
+            cy +
+            Math.cos(u + t * 0.7 + phase * 1.2) * ry * scale * 0.82 +
+            Math.sin(u * 2 - t * 0.65 + phase) * ry * 0.24;
+          if (s === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+
+        const fade = Math.sin(rn * Math.PI);
+        if (isAccent) {
+          ctx.strokeStyle = `rgba(${rgb}, ${(0.34 + fade * 0.48).toFixed(3)})`;
+          ctx.lineWidth = 1.65;
+        } else {
+          ctx.strokeStyle = `rgba(238, 242, 246, ${(0.05 + fade * 0.14).toFixed(3)})`;
+          ctx.lineWidth = 0.95;
+        }
+        ctx.stroke();
+      }
+    }
+
+    function frame() {
+      t += 0.006;
+      mx += (tx - mx) * 0.04;
+      my += (ty - my) * 0.04;
+      ctx.clearRect(0, 0, w, h);
+
+      const rgb = getAccentRgb();
+      const theme = getThemeKey();
+      if (theme === 'sequoia') drawSequoia(rgb);
+      else if (theme === 'nordica') drawNordica(rgb);
+      else drawObsidian(rgb);
 
       raf = requestAnimationFrame(frame);
     }
@@ -522,6 +656,8 @@ window.ToolsCore = (() => {
     loadEncryptedVaultDocument,
     downloadScript,
     triggerJsonDownload,
+    applyTheme,
+    applyStoredTheme,
     applyAccentColor,
     applyStoredAccent,
     startAmbientCanvas,
