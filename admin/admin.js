@@ -21,6 +21,11 @@
     lbIndex: 0,
   };
 
+  function applyTheme(theme) {
+    const key = C.applyTheme(theme);
+    $$('#themeChoice button').forEach((b) => b.classList.toggle('on', b.dataset.theme === key));
+  }
+
   function applyAccent(accent) {
     const key = C.applyAccentColor(accent);
     $$('#accentChoice button').forEach((b) => b.classList.toggle('on', b.dataset.accent === key));
@@ -179,6 +184,16 @@
     if (/^[vV]\d+$/.test(v)) return 'vnum';
     if (/^\d+\.\d+(\.\d+)?$/.test(v)) return 'semver';
     return 'custom';
+  }
+
+  function populateParentProjectOptions(selectedId = '') {
+    const sel = $('#fParentProject');
+    if (!sel) return;
+    const scripts = state.vault?.scripts || [];
+    sel.innerHTML = `<option value="">Neues Projekt erstellen</option>` + scripts
+      .map((s) => `<option value="${C.escHtml(s.id)}">${C.escHtml(s.title)} (Aktuell: ${C.escHtml(C.formatVersion(s.version || '1.0.0'))})</option>`)
+      .join('');
+    sel.value = scripts.some((s) => s.id === selectedId) ? selectedId : '';
   }
 
   function populateRefScriptOptions(excludeId = '') {
@@ -365,6 +380,7 @@
 
   function resetUploadForm() {
     $('#editScriptId').value = '';
+    $('#isUpdateFlag').value = '0';
     $('#uploadFormHeading').textContent = 'Skript hochladen';
     $('#saveScriptBtn').textContent = 'Lokal speichern';
     $('#cancelEditBtn').hidden = true;
@@ -381,6 +397,7 @@
     $('#dropMeta').textContent = '.bat, .vbs, .cpp, .cs, .kt, .ps1, .py, .exe, .apk, .zip, .md …';
     state.pendingFile = null;
     state.pendingShots = [];
+    populateParentProjectOptions('');
     populateRefScriptOptions('');
     renderVersionPresets();
     renderShotPreviews();
@@ -390,8 +407,10 @@
 
   function loadIntoEditor(script, isUpdateMode = false) {
     switchTab('editor');
+    populateParentProjectOptions(isUpdateMode ? script.id : '');
     populateRefScriptOptions(script.id);
     $('#editScriptId').value = script.id;
+    $('#isUpdateFlag').value = isUpdateMode ? '1' : '0';
     $('#uploadFormHeading').textContent = isUpdateMode ? `Update: ${script.title}` : `Bearbeiten: ${script.title}`;
     $('#saveScriptBtn').textContent = isUpdateMode ? 'Update speichern' : 'Änderungen speichern';
     $('#cancelEditBtn').hidden = false;
@@ -463,6 +482,20 @@
     if (!$('#fFilename').value) $('#fFilename').value = file.name;
     if (!$('#fTitle').value) $('#fTitle').value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
     if (!$('#fReleaseMsg').value) $('#fReleaseMsg').value = `Release: ${file.name}`;
+
+    if (!$('#editScriptId').value) {
+      const mSem = file.name.match(/(\d+\.\d+\.\d+)/);
+      const mV = file.name.match(/(?:^|[_\-\s])([vV]\d+)(?:[.\-_\s]|$)/);
+      if (mSem) {
+        $('#fVersionMode').value = 'semver';
+        $('#fVersion').value = mSem[1];
+        renderVersionPresets();
+      } else if (mV) {
+        $('#fVersionMode').value = 'vnum';
+        $('#fVersion').value = mV[1].toUpperCase();
+        renderVersionPresets();
+      }
+    }
 
     if (ext === 'bat' || ext === 'cmd') { $('#fCategory').value = 'batch'; $('#fLang').value = 'Batch'; }
     else if (ext === 'vbs') { $('#fCategory').value = 'batch'; $('#fLang').value = 'VBScript'; }
@@ -564,10 +597,29 @@
     const editId = $('#editScriptId').value;
 
     const existing = editId ? state.vault.scripts.find((s) => s.id === editId) : null;
+    const isUpdate = $('#isUpdateFlag').value === '1';
     const prevUpdates = Array.isArray(existing?.updates) ? existing.updates.map((x) => ({ ...x })) : [];
+    const prevReleases = Array.isArray(existing?.releases) ? existing.releases.map((x) => ({ ...x })) : [];
     const updateNotes = $('#fUpdateNotes').value.trim();
     const updateType = $('#fUpdateType').value || 'Release';
     const ver = $('#fVersion').value.trim() || 'V1';
+
+    if (existing && (isUpdate || (existing.version && existing.version !== ver))) {
+      const archived = {
+        version: existing.version || '1.0.0',
+        filename: existing.filename,
+        isBinary: Boolean(existing.isBinary),
+        mimeType: existing.mimeType || 'text/plain',
+        size: C.getScriptByteSize(existing),
+        updatedAt: existing.updatedAt || now,
+        archivedAt: now,
+        updateType: existing.updates?.[0]?.type || 'Release',
+        notes: existing.updates?.[0]?.notes || '',
+      };
+      if (existing.isBinary) archived.contentBase64 = existing.contentBase64;
+      else archived.content = existing.content || '';
+      prevReleases.unshift(archived);
+    }
 
     if (updateNotes) {
       prevUpdates.unshift({
@@ -596,6 +648,7 @@
       stopCommand: $('#fStop').value.trim(),
       screenshots: state.pendingShots.map((x) => ({ ...x })),
       updates: prevUpdates,
+      releases: prevReleases,
       isBinary,
       mimeType: state.pendingFile?.mimeType || 'text/plain',
       size: isBinary ? state.pendingFile.size : new TextEncoder().encode(content).length,
@@ -788,6 +841,7 @@
   }
 
   async function init() {
+    applyTheme(C.applyStoredTheme());
     const storedAccent = C.applyStoredAccent();
     applyAccent(storedAccent);
 
@@ -838,6 +892,21 @@
     $('#accentChoice').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-accent]');
       if (btn) applyAccent(btn.dataset.accent);
+    });
+
+    $('#themeChoice').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-theme]');
+      if (btn) applyTheme(btn.dataset.theme);
+    });
+
+    $('#fParentProject').addEventListener('change', () => {
+      const pid = $('#fParentProject').value;
+      if (!pid) {
+        resetUploadForm();
+        return;
+      }
+      const target = state.vault.scripts.find((s) => s.id === pid);
+      if (target) loadIntoEditor(target, true);
     });
 
     $('#navLogoutBtn').addEventListener('click', logout);
@@ -1217,6 +1286,7 @@
 
     loadGhSettings();
     applyDisplayFields();
+    populateParentProjectOptions('');
     populateRefScriptOptions('');
     renderVersionPresets();
     renderAdminScripts();
