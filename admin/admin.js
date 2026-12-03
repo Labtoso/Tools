@@ -327,7 +327,7 @@
         const isSelf = u.username.toLowerCase() === state.session?.username?.toLowerCase();
         const badge = u.role === 'admin' ? '<span class="yours acc">Admin</span>' : '<span class="yours">User</span>';
         const act = isSelf
-          ? '<span style="color:var(--dim);font:12px var(--mono);">Aktiv</span>'
+          ? '<span style="color:var(--dim);font:13px var(--sans);">Aktiv</span>'
           : `<button type="button" class="btn sm danger" data-del-user="${C.escHtml(u.username)}">Entfernen</button>`;
         return `<tr><td><b>${C.escHtml(u.username)}</b></td><td>${badge}</td><td>${act}</td></tr>`;
       })
