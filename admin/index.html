@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Labtoso Tools — Admin</title>
   <meta name="color-scheme" content="dark">
-  <link rel="icon" type="image/svg+xml" href="../favicon.svg?v=3">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg?v=4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Schibsted+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="../styles.css?v=3">
+  <link rel="stylesheet" href="../styles.css?v=4">
 </head>
 <body>
   <header class="bar solid full" id="bar">
@@ -170,15 +170,81 @@
 
               <div class="form-2col">
                 <div class="field">
+                  <label for="fVersionMode">Versions-Typ</label>
+                  <select id="fVersionMode">
+                    <option value="vnum">V-Version (V1, V2, V3 …)</option>
+                    <option value="semver">Standard (1.0.0)</option>
+                    <option value="custom">Frei</option>
+                  </select>
+                </div>
+                <div class="field">
                   <label for="fVersion">Version</label>
                   <div class="inline-input-btn">
-                    <input id="fVersion" type="text" value="1.0.0" placeholder="1.0.0">
-                    <button type="button" class="btn sm" id="bumpVersionBtn">+0.0.1</button>
+                    <input id="fVersion" type="text" value="V1" placeholder="V1 oder 1.0.0">
+                    <button type="button" class="btn sm" id="bumpVersionBtn">+1</button>
                   </div>
+                  <div class="ver-presets" id="verPresets"></div>
+                </div>
+              </div>
+
+              <div class="form-2col">
+                <div class="field">
+                  <label for="fLang">Programmiersprache</label>
+                  <select id="fLang">
+                    <option value="">Nicht angegeben</option>
+                    <option value="Batch">Batch (.bat)</option>
+                    <option value="VBScript">VBScript (.vbs)</option>
+                    <option value="C++">C++</option>
+                    <option value="C#">C#</option>
+                    <option value="Kotlin">Kotlin (Android)</option>
+                    <option value="PowerShell">PowerShell</option>
+                    <option value="Python">Python</option>
+                    <option value="JavaScript">JavaScript</option>
+                    <option value="Bash">Bash / Shell</option>
+                    <option value="Markdown">Markdown / Text</option>
+                    <option value="Sonstige">Sonstige</option>
+                  </select>
                 </div>
                 <div class="field">
                   <label for="fPlatform">Plattform</label>
                   <input id="fPlatform" type="text" value="Windows" placeholder="Windows / Android">
+                </div>
+              </div>
+
+              <div class="form-2col">
+                <div class="field">
+                  <label for="fRefScript">Original-Referenz (Skript verknüpfen)</label>
+                  <select id="fRefScript">
+                    <option value="">Keine Verknüpfung</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fRefUrl">Original-Referenz Link (optional)</label>
+                  <input id="fRefUrl" type="url" placeholder="https://github.com/...">
+                </div>
+              </div>
+
+              <div class="update-box" id="updateBox">
+                <div class="update-box-h">
+                  <span id="updateBoxLabel">Update / Changelog</span>
+                  <span id="updateModeBadge"></span>
+                </div>
+                <div class="form-2col">
+                  <div class="field" style="margin-bottom:10px;">
+                    <label for="fUpdateType">Update-Art</label>
+                    <select id="fUpdateType">
+                      <option value="Release">Release</option>
+                      <option value="Feature">Feature</option>
+                      <option value="Bugfix">Bugfix</option>
+                      <option value="Remake">Remake</option>
+                      <option value="Optimierung">Optimierung</option>
+                      <option value="Sicherheit">Sicherheit</option>
+                    </select>
+                  </div>
+                  <div class="field" style="margin-bottom:10px;">
+                    <label for="fUpdateNotes">Was ist neu in diesem Update?</label>
+                    <input id="fUpdateNotes" type="text" placeholder="z. B. C++ Rewrite, schnellerer Start, Bug behoben">
+                  </div>
                 </div>
               </div>
 
@@ -542,7 +608,7 @@
     <div class="lb-c" id="lbCounter">1 / 1</div>
   </div>
 
-  <script src="../core.js?v=3"></script>
-  <script src="admin.js?v=3"></script>
+  <script src="../core.js?v=4"></script>
+  <script src="admin.js?v=4"></script>
 </body>
 </html>

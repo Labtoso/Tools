@@ -255,10 +255,25 @@
     $('#dmDesc').textContent = script.description || '';
     $('#dmBadges').innerHTML = [
       `<span class="yours acc">${C.escHtml(cat)}</span>`,
-      `<span class="yours">v${C.escHtml(script.version || '1.0.0')}</span>`,
+      `<span class="yours">${C.escHtml(C.formatVersion(script.version || '1.0.0'))}</span>`,
+      script.language ? `<span class="yours">${C.escHtml(script.language)}</span>` : '',
       script.badge ? `<span class="yours">${C.escHtml(script.badge)}</span>` : '',
       script.visibility === 'admin' ? `<span class="yours hidden-badge">Nur Admin</span>` : '',
     ].join('');
+
+    const refWrap = $('#dmRef');
+    const refParts = [];
+    if (script.referenceScriptId) {
+      const refTarget = state.vault.scripts.find((x) => x.id === script.referenceScriptId);
+      if (refTarget && (isAdmin || refTarget.visibility !== 'admin')) {
+        refParts.push(`<button type="button" data-open-ref="${C.escHtml(refTarget.id)}">Original: ${C.escHtml(refTarget.title)}</button>`);
+      }
+    }
+    if (script.referenceUrl) {
+      refParts.push(`<a href="${C.escHtml(script.referenceUrl)}" target="_blank" rel="noopener">Referenz ↗</a>`);
+    }
+    refWrap.hidden = !refParts.length;
+    refWrap.innerHTML = refParts.length ? `<span>Referenz:</span> ${refParts.join(' ')}` : '';
 
     $('#dmMeta').textContent = `${script.filename} · ${size} · ${script.platform || 'Windows'} · ${C.formatDate(script.updatedAt, state.lang)}`;
     $('#dmStop').textContent = script.stopCommand ? `Hinweis: ${script.stopCommand}` : '';
@@ -281,6 +296,30 @@
       shotsWrap.innerHTML = '';
     }
 
+    const updates = Array.isArray(script.updates) ? script.updates : [];
+    const clWrap = $('#dmChangelog');
+    const clList = $('#dmChangelogList');
+    if (updates.length) {
+      clWrap.hidden = false;
+      clList.innerHTML = updates
+        .map(
+          (u) => `
+            <li>
+              <div class="changelog-head">
+                <span class="yours acc">${C.escHtml(C.formatVersion(u.version))}</span>
+                <span class="yours">${C.escHtml(u.type || 'Update')}</span>
+                <small>${C.formatDate(u.date, state.lang)}</small>
+              </div>
+              <div>${C.escHtml(u.notes || '')}</div>
+            </li>
+          `
+        )
+        .join('');
+    } else {
+      clWrap.hidden = true;
+      clList.innerHTML = '';
+    }
+
     setDetailOpen(true);
   }
 
@@ -291,7 +330,7 @@
 
     state.previewScriptId = script.id;
     $('#pmTitle').textContent = script.title;
-    $('#pmMeta').textContent = `${script.filename} · v${script.version || '1.0.0'} · ${script.platform || 'Windows'}`;
+    $('#pmMeta').textContent = `${script.filename} · ${C.formatVersion(script.version || '1.0.0')} · ${script.platform || 'Windows'}`;
     $('#pmFilename').textContent = script.filename;
     $('#pmCode').textContent = script.content || '';
     $('#pmStop').textContent = script.stopCommand ? `Hinweis: ${script.stopCommand}` : '';
@@ -317,11 +356,15 @@
       .map((s, idx) => {
         const cat = C.CAT_LABELS[s.category] || s.category;
         const size = C.formatBytes(C.getScriptByteSize(s));
+        const langTag = s.language ? `<span class="yours">${C.escHtml(s.language)}</span>` : '';
         const badge = s.badge ? `<span class="yours">${C.escHtml(s.badge)}</span>` : '';
         const hiddenBadge = s.visibility === 'admin' ? `<span class="yours hidden-badge">Nur Admin</span>` : '';
         const canSeeCode = !s.isBinary && (isAdmin || s.allowCodeView === true);
         const codeBtn = canSeeCode
           ? `<button type="button" class="go sec-btn" data-code="${C.escHtml(s.id)}">Code</button>`
+          : '';
+        const updateLink = isAdmin
+          ? `<a class="go sec-btn" href="admin/?tab=editor&update=${encodeURIComponent(s.id)}">Update</a>`
           : '';
         const editLink = isAdmin
           ? `<a class="go sec-btn" href="admin/?tab=editor&edit=${encodeURIComponent(s.id)}">Bearbeiten</a>`
@@ -343,7 +386,8 @@
               <div class="n-top"><span class="n-title">${C.escHtml(s.title)}</span></div>
               <div class="n-top">
                 <span class="yours acc">${C.escHtml(cat)}</span>
-                <span class="yours">v${C.escHtml(s.version || '1.0.0')}</span>
+                <span class="yours">${C.escHtml(C.formatVersion(s.version || '1.0.0'))}</span>
+                ${langTag}
                 ${badge}
                 ${hiddenBadge}
               </div>
@@ -359,6 +403,7 @@
             <div class="dl-actions">
               <button type="button" class="go sec-btn" data-detail="${C.escHtml(s.id)}">Details</button>
               ${codeBtn}
+              ${updateLink}
               ${editLink}
               <button type="button" class="go primary-dl" data-dl="${C.escHtml(s.id)}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -548,6 +593,13 @@
       if (s && Array.isArray(s.screenshots)) {
         openLightbox(s.screenshots, Number(btn.dataset.detailShot) || 0);
       }
+    });
+
+    $('#dmRef').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-open-ref]');
+      if (!btn || !state.vault) return;
+      const target = state.vault.scripts.find((x) => x.id === btn.dataset.openRef);
+      if (target) openDetailModal(target);
     });
 
     $('#closePreview').addEventListener('click', () => setPreviewOpen(false));
