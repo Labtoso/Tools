@@ -93,7 +93,7 @@
   }
 
   function syncModalBodyState() {
-    const anyOpen = $('#previewModal').classList.contains('open') || $('#detailModal').classList.contains('open');
+    const anyOpen = $('#previewModal').classList.contains('open');
     document.body.classList.toggle('modal-open', anyOpen);
   }
 
@@ -104,11 +104,17 @@
     syncModalBodyState();
   }
 
-  function setDetailOpen(open) {
-    const modal = $('#detailModal');
-    modal.classList.toggle('open', open);
-    modal.setAttribute('aria-hidden', open ? 'false' : 'true');
-    syncModalBodyState();
+  function closeDetailView(updateHash = true) {
+    state.detailScriptId = null;
+    $('#detailView').hidden = true;
+    $('#hero').hidden = false;
+    $('#scripts').hidden = false;
+    if (state.session) {
+      document.title = 'Labtoso Tools — Downloads';
+    }
+    if (updateHash && location.hash.startsWith('#item=')) {
+      history.replaceState(null, '', location.pathname + location.search);
+    }
   }
 
   function openLightbox(images, index = 0) {
@@ -184,6 +190,13 @@
     applySiteConfig();
     renderScripts();
     updateMeta();
+
+    const hashMatch = location.hash.match(/^#item=(.+)$/);
+    if (hashMatch) {
+      const targetId = decodeURIComponent(hashMatch[1]);
+      const target = state.vault.scripts.find((x) => x.id === targetId);
+      if (target) openDetailView(target, false);
+    }
   }
 
   function logout() {
@@ -212,7 +225,7 @@
     $('#sheet').classList.remove('open');
     document.body.classList.remove('set-open');
     setPreviewOpen(false);
-    setDetailOpen(false);
+    closeDetailView(true);
     closeLightbox();
 
     $('#loginGate').hidden = false;
@@ -229,6 +242,36 @@
     $('#metaCount').innerHTML = `<b>${count}</b> ${count === 1 ? 'Datei' : 'Dateien'}`;
   }
 
+  function updateCategoryFilter() {
+    if (!state.vault || !state.session) return;
+    const isAdmin = state.session.role === 'admin';
+    const visible = (state.vault.scripts || []).filter((s) => isAdmin || s.visibility !== 'admin');
+    const counts = { batch: 0, cpp: 0, android: 0, other: 0 };
+    visible.forEach((s) => {
+      if (s.category && Object.prototype.hasOwnProperty.call(counts, s.category)) {
+        counts[s.category] += 1;
+      }
+    });
+
+    if (state.filterCat !== 'all' && !counts[state.filterCat]) {
+      state.filterCat = 'all';
+    }
+
+    let visibleCats = 0;
+    $$('#catFilter button[data-cat]').forEach((btn) => {
+      const cat = btn.dataset.cat;
+      if (cat === 'all') {
+        btn.hidden = false;
+      } else {
+        const show = (counts[cat] || 0) > 0;
+        btn.hidden = !show;
+        if (show) visibleCats += 1;
+      }
+      btn.classList.toggle('on', cat === state.filterCat);
+    });
+    $('#catFilter').hidden = visibleCats === 0;
+  }
+
   function getScripts() {
     if (!state.vault || !Array.isArray(state.vault.scripts)) return [];
     const isAdmin = state.session?.role === 'admin';
@@ -238,7 +281,7 @@
       if (!isAdmin && s.visibility === 'admin') return false;
       if (state.filterCat !== 'all' && s.category !== state.filterCat) return false;
       if (q) {
-        const hay = `${s.title} ${s.badge || ''} ${s.filename} ${s.description} ${s.platform}`.toLowerCase();
+        const hay = `${s.title} ${s.badge || ''} ${s.filename} ${s.description} ${s.behavior || ''} ${s.platform}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -247,7 +290,7 @@
     return [...filtered.filter((s) => s.pinned), ...filtered.filter((s) => !s.pinned)];
   }
 
-  function openDetailModal(script) {
+  function openDetailView(script, pushHash = true) {
     const isAdmin = state.session?.role === 'admin';
     if (!isAdmin && script.visibility === 'admin') return;
     state.detailScriptId = script.id;
@@ -255,48 +298,80 @@
     const hasCat = script.category && script.category !== 'none';
     const cat = hasCat ? (C.CAT_LABELS[script.category] || script.category) : '';
     const size = C.formatBytes(C.getScriptByteSize(script));
-    $('#dmHeader').textContent = cat || 'Details';
-    $('#dmFile').textContent = `${script.filename} · ${size}`;
-    $('#dmTitle').textContent = script.title;
-    const descEl = $('#dmDesc');
-    if (script.descriptionFormat === 'md' || /(^|\n)\s*(#{1,3}\s|[-*+]\s|\d+\.\s|>\s|```)|\*\*[^*]+\*\*/.test(script.description || '')) {
-      descEl.innerHTML = C.renderMarkdown(script.description || '');
-    } else {
-      descEl.innerHTML = `<p style="white-space:pre-line;">${C.escHtml(script.description || '')}</p>`;
-    }
-    $('#dmBadges').innerHTML = [
+    const verLabel = C.formatVersion(script.version || '1.0.0');
+
+    $('#dvTitle').textContent = script.title;
+    $('#dvSub').textContent = `${script.filename} · ${size} · ${script.platform || 'Windows'} · ${C.formatDate(script.updatedAt, state.lang)}`;
+    $('#dvFileHint').textContent = `${script.filename} · ${size}`;
+
+    $('#dvBadges').innerHTML = [
       cat ? `<span class="yours acc">${C.escHtml(cat)}</span>` : '',
-      `<span class="yours">${C.escHtml(C.formatVersion(script.version || '1.0.0'))}</span>`,
+      `<span class="yours">${C.escHtml(verLabel)}</span>`,
       script.language ? `<span class="yours">${C.escHtml(script.language)}</span>` : '',
       script.badge ? `<span class="yours">${C.escHtml(script.badge)}</span>` : '',
       script.visibility === 'admin' ? `<span class="yours hidden-badge">Nur Admin</span>` : '',
     ].join('');
 
-    const refWrap = $('#dmRef');
+    $('#dvDesc').innerHTML = C.renderMarkdown(script.description || '');
+
+    const behWrap = $('#dvBehaviorWrap');
+    const behEl = $('#dvBehavior');
+    const behText = (script.behavior || '').trim();
+    if (behText) {
+      behWrap.hidden = false;
+      behEl.innerHTML = C.renderMarkdown(behText);
+    } else {
+      behWrap.hidden = true;
+      behEl.innerHTML = '';
+    }
+
+    const canSeeCode = !script.isBinary && (isAdmin || script.allowCodeView === true);
+    $('#dvCodeBtn').hidden = !canSeeCode;
+    $('#dvUpdateBtn').hidden = !isAdmin;
+    $('#dvEditBtn').hidden = !isAdmin;
+    if (isAdmin) {
+      $('#dvUpdateBtn').href = `admin/?tab=editor&update=${encodeURIComponent(script.id)}`;
+      $('#dvEditBtn').href = `admin/?tab=editor&edit=${encodeURIComponent(script.id)}`;
+    }
+
+    const specRows = [
+      ['Dateiname', script.filename],
+      ['Version', verLabel],
+      ['Größe', size],
+      ['Plattform', script.platform || 'Windows'],
+      script.language ? ['Sprache', script.language] : null,
+      cat ? ['Kategorie', cat] : null,
+      ['Aktualisiert', C.formatDate(script.updatedAt, state.lang)],
+      ['Schutz', script.blobId ? 'AES-256-GCM (.lbt)' : 'AES-256-GCM Vault'],
+    ].filter(Boolean);
+    $('#dvSpecs').innerHTML = specRows
+      .map(([k, v]) => `<div><dt>${C.escHtml(k)}</dt><dd>${C.escHtml(v)}</dd></div>`)
+      .join('');
+
+    const stopText = (script.stopCommand || '').trim();
+    $('#dvStopWrap').hidden = !stopText;
+    $('#dvStop').textContent = stopText;
+
+    const refWrap = $('#dvRef');
     const refParts = [];
     if (script.referenceScriptId) {
       const refTarget = state.vault.scripts.find((x) => x.id === script.referenceScriptId);
       if (refTarget && (isAdmin || refTarget.visibility !== 'admin')) {
-        refParts.push(`<button type="button" data-open-ref="${C.escHtml(refTarget.id)}">Original: ${C.escHtml(refTarget.title)}</button>`);
+        refParts.push(`<button type="button" data-open-ref="${C.escHtml(refTarget.id)}"><span>Original: ${C.escHtml(refTarget.title)}</span><span>→</span></button>`);
       }
     }
     if (script.referenceUrl) {
-      refParts.push(`<a href="${C.escHtml(script.referenceUrl)}" target="_blank" rel="noopener">Referenz ↗</a>`);
+      refParts.push(`<a href="${C.escHtml(script.referenceUrl)}" target="_blank" rel="noopener"><span>Referenz öffnen</span><span>↗</span></a>`);
     }
     refWrap.hidden = !refParts.length;
-    refWrap.innerHTML = refParts.length ? `<span>Referenz:</span> ${refParts.join(' ')}` : '';
-
-    $('#dmMeta').textContent = `${script.filename} · ${size} · ${script.platform || 'Windows'} · ${C.formatDate(script.updatedAt, state.lang)}`;
-    $('#dmStop').textContent = script.stopCommand ? `Hinweis: ${script.stopCommand}` : '';
-
-    const canSeeCode = !script.isBinary && (isAdmin || script.allowCodeView === true);
-    $('#dmCodeBtn').hidden = !canSeeCode;
+    refWrap.innerHTML = refParts.length ? `<span>Original-Referenz</span>${refParts.join('')}` : '';
 
     const shots = Array.isArray(script.screenshots) ? script.screenshots : [];
-    const shotsWrap = $('#dmShots');
+    const shotsWrap = $('#dvShotsWrap');
+    const shotsGrid = $('#dvShots');
     if (shots.length) {
       shotsWrap.hidden = false;
-      shotsWrap.innerHTML = shots
+      shotsGrid.innerHTML = shots
         .map(
           (img, i) =>
             `<button type="button" class="detail-shot" data-detail-shot="${i}" aria-label="Screenshot vergrößern"><img src="${img.dataUrl}" alt="${C.escHtml(img.name || 'Screenshot')}"></button>`
@@ -304,17 +379,17 @@
         .join('');
     } else {
       shotsWrap.hidden = true;
-      shotsWrap.innerHTML = '';
+      shotsGrid.innerHTML = '';
     }
 
     const releases = Array.isArray(script.releases) ? script.releases : [];
     const updates = Array.isArray(script.updates) ? script.updates : [];
-    const clWrap = $('#dmChangelog');
-    const clList = $('#dmChangelogList');
+    const clWrap = $('#dvChangelog');
+    const clList = $('#dvChangelogList');
 
-    $('#dmDownloadBtn').textContent = releases.length
-      ? `Download (${C.formatVersion(script.version || '1.0.0')} · Latest)`
-      : 'Download';
+    $('#dvDownloadLabel').textContent = releases.length
+      ? `Download (${verLabel} · Latest)`
+      : `Download (${verLabel})`;
 
     if (releases.length || updates.length) {
       clWrap.hidden = false;
@@ -325,7 +400,7 @@
           <div class="changelog-row">
             <div style="min-width:0;flex:1;">
               <div class="changelog-head">
-                <span class="yours acc">${C.escHtml(C.formatVersion(script.version || '1.0.0'))} · Latest</span>
+                <span class="yours acc">${C.escHtml(verLabel)} · Latest</span>
                 ${updates[0]?.type ? `<span class="yours">${C.escHtml(updates[0].type)}</span>` : ''}
                 <small>${C.formatDate(script.updatedAt, state.lang)}</small>
               </div>
@@ -376,7 +451,15 @@
       clList.innerHTML = '';
     }
 
-    setDetailOpen(true);
+    $('#hero').hidden = true;
+    $('#scripts').hidden = true;
+    $('#detailView').hidden = false;
+    document.title = `Labtoso Tools — ${script.title}`;
+    if (pushHash) {
+      const targetHash = `#item=${encodeURIComponent(script.id)}`;
+      if (location.hash !== targetHash) history.pushState(null, '', targetHash);
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function openCodeModal(script) {
@@ -400,6 +483,7 @@
       return;
     }
 
+    updateCategoryFilter();
     const isAdmin = state.session.role === 'admin';
     const list = getScripts();
 
@@ -451,7 +535,7 @@
               </div>
             </div>
             <div class="d">
-              <p class="dl-open" data-detail="${C.escHtml(s.id)}">${C.escHtml(C.stripMarkdown(s.description || '').slice(0, 220))}${C.stripMarkdown(s.description || '').length > 220 ? '…' : ''}</p>
+              <p class="dl-open" data-detail="${C.escHtml(s.id)}" style="white-space:pre-line;">${C.escHtml(C.stripMarkdown(s.description || '').slice(0, 260))}${C.stripMarkdown(s.description || '').length > 260 ? '…' : ''}</p>
               <small>
                 ${C.escHtml(s.filename)} · ${size} · ${C.escHtml(s.platform || 'Windows')} · ${C.formatDate(s.updatedAt, state.lang)}
                 ${s.stopCommand ? `<br><span class="stop-note">Hinweis: ${C.escHtml(s.stopCommand)}</span>` : ''}
@@ -551,7 +635,6 @@
     $('#scrim').addEventListener('click', () => {
       document.body.classList.remove('set-open');
       setPreviewOpen(false);
-      setDetailOpen(false);
     });
 
     $('#langChoice').addEventListener('click', (e) => {
@@ -636,30 +719,48 @@
         const s = state.vault.scripts.find((x) => x.id === dlBtn.dataset.dl);
         if (!s) return;
         if (state.session.role !== 'admin' && s.visibility === 'admin') return;
-        C.downloadScript(s);
+        C.downloadScript(s, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
         return;
       }
 
       const detailTrigger = e.target.closest('[data-detail]');
       if (detailTrigger) {
         const s = state.vault.scripts.find((x) => x.id === detailTrigger.dataset.detail);
-        if (s) openDetailModal(s);
+        if (s) openDetailView(s);
       }
     });
 
-    $('#closeDetail').addEventListener('click', () => setDetailOpen(false));
-    $('#dmDownloadBtn').addEventListener('click', () => {
-      const s = state.vault?.scripts.find((x) => x.id === state.detailScriptId);
-      if (s) C.downloadScript(s);
+    $('#dvBackBtn').addEventListener('click', () => {
+      closeDetailView(true);
+      window.scrollTo({ top: 0, behavior: 'instant' });
     });
-    $('#dmCodeBtn').addEventListener('click', () => {
-      const s = state.vault?.scripts.find((x) => x.id === state.detailScriptId);
-      if (s) {
-        setDetailOpen(false);
-        openCodeModal(s);
+
+    $$('a[href="#scripts"], a[href="#top"]').forEach((a) => {
+      a.addEventListener('click', () => {
+        if (state.detailScriptId) closeDetailView(true);
+      });
+    });
+
+    window.addEventListener('hashchange', () => {
+      if (!state.vault || !state.session) return;
+      const m = location.hash.match(/^#item=(.+)$/);
+      if (m) {
+        const target = state.vault.scripts.find((x) => x.id === decodeURIComponent(m[1]));
+        if (target) openDetailView(target, false);
+      } else if (state.detailScriptId) {
+        closeDetailView(false);
       }
     });
-    $('#dmShots').addEventListener('click', (e) => {
+
+    $('#dvDownloadBtn').addEventListener('click', () => {
+      const s = state.vault?.scripts.find((x) => x.id === state.detailScriptId);
+      if (s) C.downloadScript(s, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
+    });
+    $('#dvCodeBtn').addEventListener('click', () => {
+      const s = state.vault?.scripts.find((x) => x.id === state.detailScriptId);
+      if (s) openCodeModal(s);
+    });
+    $('#dvShots').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-detail-shot]');
       if (!btn) return;
       const s = state.vault?.scripts.find((x) => x.id === state.detailScriptId);
@@ -668,24 +769,24 @@
       }
     });
 
-    $('#dmRef').addEventListener('click', (e) => {
+    $('#dvRef').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-open-ref]');
       if (!btn || !state.vault) return;
       const target = state.vault.scripts.find((x) => x.id === btn.dataset.openRef);
-      if (target) openDetailModal(target);
+      if (target) openDetailView(target);
     });
 
-    $('#dmChangelogList').addEventListener('click', (e) => {
+    $('#dvChangelogList').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-dl-rel]');
       if (!btn || !state.vault) return;
       const s = state.vault.scripts.find((x) => x.id === state.detailScriptId);
       if (!s) return;
       if (btn.dataset.dlRel === 'latest') {
-        C.downloadScript(s);
+        C.downloadScript(s, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
         return;
       }
       const rel = Array.isArray(s.releases) ? s.releases[Number(btn.dataset.dlRel)] : null;
-      if (rel) C.downloadScript(rel);
+      if (rel) C.downloadScript(rel, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
     });
 
     $('#closePreview').addEventListener('click', () => setPreviewOpen(false));
@@ -696,7 +797,7 @@
     });
     $('#pmDownloadBtn').addEventListener('click', () => {
       const s = state.vault?.scripts.find((x) => x.id === state.previewScriptId);
-      if (s) C.downloadScript(s);
+      if (s) C.downloadScript(s, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
     });
 
     $('#lbClose').addEventListener('click', closeLightbox);
@@ -723,10 +824,15 @@
         return;
       }
       if (e.key === 'Escape') {
-        document.body.classList.remove('set-open');
-        setPreviewOpen(false);
-        setDetailOpen(false);
-        $('#sheet').classList.remove('open');
+        if ($('#previewModal').classList.contains('open')) {
+          setPreviewOpen(false);
+        } else if (document.body.classList.contains('set-open')) {
+          document.body.classList.remove('set-open');
+        } else if ($('#sheet').classList.contains('open')) {
+          $('#sheet').classList.remove('open');
+        } else if (state.detailScriptId) {
+          closeDetailView(true);
+        }
       }
     });
 

@@ -2,9 +2,10 @@ window.ToolsCore = (() => {
   'use strict';
 
   const DB_NAME = 'labtoso_tools_db';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const STORE_KV = 'kv';
   const STORE_VERSIONS = 'versions';
+  const STORE_BLOBS = 'blobs';
   const SESSION_COOKIE = 'labtoso_tools_session';
   const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
@@ -53,25 +54,32 @@ window.ToolsCore = (() => {
 
   function stripMarkdown(src = '') {
     return String(src || '')
+      .replace(/\r\n?/g, '\n')
       .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/<\/?u>/gi, '')
+      .replace(/\+\+([^+]+)\+\+/g, '$1')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
       .replace(/^#{1,6}\s+/gm, '')
       .replace(/^>\s?/gm, '')
-      .replace(/^[\-*+]\s+/gm, '')
-      .replace(/^\d+\.\s+/gm, '')
+      .replace(/^[\-*+]\s+/gm, '• ')
       .replace(/[*_~]+/g, '')
-      .replace(/\s+/g, ' ')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
       .trim();
   }
 
   function renderInlineMd(escapedLine) {
     return escapedLine
       .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/gi, '<u>$1</u>')
+      .replace(/\+\+([^+]+)\+\+/g, '<u>$1</u>')
+      .replace(/~~([^~]+)~~/g, '<del>$1</del>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/__([^_]+)__/g, '<strong>$1</strong>')
       .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>')
+      .replace(/(^|[^_\w])_([^_]+)_(?![_\w])/g, '$1<em>$2</em>')
       .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   }
 
@@ -91,6 +99,7 @@ window.ToolsCore = (() => {
     let inUl = false;
     let inOl = false;
     let para = [];
+    let emptyRun = 0;
 
     const flushPara = () => {
       if (!para.length) return;
@@ -106,6 +115,7 @@ window.ToolsCore = (() => {
       const trimmed = line.trim();
       const cbMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
       if (cbMatch) {
+        emptyRun = 0;
         flushPara();
         closeLists();
         out.push(codeBlocks[Number(cbMatch[1])]);
@@ -114,19 +124,24 @@ window.ToolsCore = (() => {
       if (!trimmed) {
         flushPara();
         closeLists();
+        emptyRun += 1;
+        if (emptyRun > 1 && out.length) {
+          out.push('<div class="md-spacer" aria-hidden="true"></div>');
+        }
         continue;
       }
+      emptyRun = 0;
       if (/^---+$/.test(trimmed) || /^\*\*\*+$/.test(trimmed)) {
         flushPara();
         closeLists();
         out.push('<hr>');
         continue;
       }
-      const h = trimmed.match(/^(#{1,3})\s+(.+)$/);
+      const h = trimmed.match(/^(#{1,4})\s+(.+)$/);
       if (h) {
         flushPara();
         closeLists();
-        const lvl = h[1].length + 2;
+        const lvl = Math.min(h[1].length + 2, 6);
         out.push(`<h${lvl}>${renderInlineMd(escHtml(h[2]))}</h${lvl}>`);
         continue;
       }
@@ -137,7 +152,7 @@ window.ToolsCore = (() => {
         out.push(`<blockquote>${renderInlineMd(escHtml(bq[1]))}</blockquote>`);
         continue;
       }
-      const ul = trimmed.match(/^[-*+]\s+(.+)$/);
+      const ul = trimmed.match(/^[-*+•]\s+(.+)$/);
       if (ul) {
         flushPara();
         if (inOl) { out.push('</ol>'); inOl = false; }
@@ -160,6 +175,202 @@ window.ToolsCore = (() => {
     flushPara();
     closeLists();
     return out.join('');
+  }
+
+  function enhanceSelect(selectEl) {
+    if (!selectEl || selectEl.dataset.enhanced === '1') return;
+    selectEl.dataset.enhanced = '1';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'cselect';
+    selectEl.parentNode.insertBefore(wrap, selectEl);
+    wrap.appendChild(selectEl);
+    selectEl.classList.add('cselect-native');
+    selectEl.tabIndex = -1;
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'cselect-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.innerHTML = `<span class="cselect-val"></span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+
+    const menu = document.createElement('div');
+    menu.className = 'cselect-menu';
+    menu.setAttribute('role', 'listbox');
+    menu.hidden = true;
+
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+
+    const valSpan = trigger.querySelector('.cselect-val');
+
+    function close() {
+      menu.hidden = true;
+      wrap.classList.remove('open');
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function open() {
+      document.querySelectorAll('.cselect.open').forEach((other) => {
+        if (other !== wrap) {
+          other.classList.remove('open');
+          const m = other.querySelector('.cselect-menu');
+          if (m) m.hidden = true;
+        }
+      });
+      sync();
+      menu.hidden = false;
+      wrap.classList.add('open');
+      trigger.setAttribute('aria-expanded', 'true');
+    }
+
+    function sync() {
+      const opts = Array.from(selectEl.options);
+      const selected = opts.find((o) => o.value === selectEl.value) || opts[0];
+      valSpan.textContent = selected ? selected.textContent : '';
+      menu.innerHTML = opts
+        .map(
+          (o) =>
+            `<button type="button" role="option" class="cselect-opt${o.value === selectEl.value ? ' on' : ''}" data-val="${escHtml(o.value)}" aria-selected="${o.value === selectEl.value}">${escHtml(o.textContent)}</button>`
+        )
+        .join('');
+    }
+
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (wrap.classList.contains('open')) close();
+      else open();
+    });
+
+    menu.addEventListener('click', (e) => {
+      const btn = e.target.closest('.cselect-opt');
+      if (!btn) return;
+      selectEl.value = btn.dataset.val;
+      sync();
+      close();
+      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+      selectEl.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    trigger.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        open();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!wrap.contains(e.target)) close();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') close();
+    });
+
+    selectEl.addEventListener('change', sync);
+    selectEl.addEventListener('focus', () => trigger.focus());
+    const obs = new MutationObserver(sync);
+    obs.observe(selectEl, { childList: true, subtree: true, characterData: true });
+    selectEl._cselectSync = sync;
+    sync();
+  }
+
+  function enhanceAllSelects(root = document) {
+    root.querySelectorAll('select').forEach(enhanceSelect);
+  }
+
+  function syncAllSelects(root = document) {
+    root.querySelectorAll('select').forEach((s) => {
+      if (typeof s._cselectSync === 'function') s._cselectSync();
+    });
+  }
+
+  function attachRichToolbar(textarea, toolbarEl) {
+    if (!textarea || !toolbarEl) return;
+
+    function insertWrap(before, after, placeholder) {
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const sel = textarea.value.slice(start, end) || placeholder;
+      const next = textarea.value.slice(0, start) + before + sel + after + textarea.value.slice(end);
+      textarea.value = next;
+      const cStart = start + before.length;
+      textarea.focus();
+      textarea.setSelectionRange(cStart, cStart + sel.length);
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function insertLinePrefix(prefix) {
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const val = textarea.value;
+      const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+      const block = val.slice(lineStart, end);
+      const lines = (block || '').split('\n').map((l) => (l.startsWith(prefix) ? l : prefix + l));
+      const replaced = lines.join('\n');
+      textarea.value = val.slice(0, lineStart) + replaced + val.slice(end);
+      textarea.focus();
+      const pos = lineStart + replaced.length;
+      textarea.setSelectionRange(pos, pos);
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function insertText(str) {
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      textarea.value = textarea.value.slice(0, start) + str + textarea.value.slice(end);
+      textarea.focus();
+      const pos = start + str.length;
+      textarea.setSelectionRange(pos, pos);
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    toolbarEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-fmt]');
+      if (!btn) return;
+      const fmt = btn.dataset.fmt;
+      if (fmt === 'h1') insertLinePrefix('# ');
+      else if (fmt === 'h2') insertLinePrefix('## ');
+      else if (fmt === 'bold') insertWrap('**', '**', 'Fett');
+      else if (fmt === 'italic') insertWrap('*', '*', 'Kursiv');
+      else if (fmt === 'underline') insertWrap('<u>', '</u>', 'Unterstrichen');
+      else if (fmt === 'link') {
+        const sel = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd) || 'Linktext';
+        const url = prompt('URL eingeben (https://...):', 'https://');
+        if (url && /^https?:\/\//i.test(url.trim())) {
+          insertWrap('[', `](${url.trim()})`, sel);
+        }
+      } else if (fmt === 'list') insertLinePrefix('- ');
+      else if (fmt === 'sym-arrow') insertText('→ ');
+      else if (fmt === 'sym-check') insertText('✓ ');
+      else if (fmt === 'sym-warn') insertText('⚠ ');
+    });
+
+    textarea.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const pos = textarea.selectionStart;
+      if (pos !== textarea.selectionEnd) return;
+      const val = textarea.value;
+      const lineStart = val.lastIndexOf('\n', pos - 1) + 1;
+      const curLine = val.slice(lineStart, pos);
+
+      const m = curLine.match(/^(\s*-\s+)(.*)$/);
+      if (!m) return;
+      e.preventDefault();
+      if (!m[2].trim()) {
+        textarea.value = val.slice(0, lineStart) + '\n' + val.slice(pos);
+        const nextPos = lineStart + 1;
+        textarea.setSelectionRange(nextPos, nextPos);
+      } else {
+        const insert = `\n${m[1]}`;
+        textarea.value = val.slice(0, pos) + insert + val.slice(pos);
+        const nextPos = pos + insert.length;
+        textarea.setSelectionRange(nextPos, nextPos);
+      }
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
   }
 
   function formatBytes(n) {
@@ -375,6 +586,50 @@ window.ToolsCore = (() => {
     };
   }
 
+  async function deriveBlobKey(rawVaultKey, saltBytes, usage) {
+    const hkdfKey = await crypto.subtle.importKey('raw', rawVaultKey, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      {
+        name: 'HKDF',
+        hash: 'SHA-256',
+        salt: saltBytes,
+        info: new TextEncoder().encode('labtoso-tools-lbt-v2'),
+      },
+      hkdfKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      [usage]
+    );
+  }
+
+  async function encryptBinaryBlob(rawVaultKey, rawBytes) {
+    const data = rawBytes instanceof Uint8Array ? rawBytes : new Uint8Array(rawBytes);
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveBlobKey(rawVaultKey, salt, 'encrypt');
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data));
+    const combined = new Uint8Array(28 + ct.length);
+    combined.set(salt, 0);
+    combined.set(iv, 16);
+    combined.set(ct, 28);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', combined));
+    const blobId = Array.from(digest)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    return { blobId, blobBytes: combined };
+  }
+
+  async function decryptBinaryBlob(rawVaultKey, combinedBytes) {
+    const buf = combinedBytes instanceof Uint8Array ? combinedBytes : new Uint8Array(combinedBytes);
+    if (buf.length < 44) throw new Error('Ungültige verschlüsselte Datei.');
+    const salt = buf.subarray(0, 16);
+    const iv = buf.subarray(16, 28);
+    const ct = buf.subarray(28);
+    const key = await deriveBlobKey(rawVaultKey, salt, 'decrypt');
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return new Uint8Array(plain);
+  }
+
   function openDb() {
     return new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -383,6 +638,9 @@ window.ToolsCore = (() => {
         if (!db.objectStoreNames.contains(STORE_KV)) db.createObjectStore(STORE_KV);
         if (!db.objectStoreNames.contains(STORE_VERSIONS)) {
           db.createObjectStore(STORE_VERSIONS, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(STORE_BLOBS)) {
+          db.createObjectStore(STORE_BLOBS);
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -443,9 +701,23 @@ window.ToolsCore = (() => {
     return { encDoc: await res.json(), localDirty: false };
   }
 
-  function downloadScript(script) {
+  async function downloadScript(script, rawVaultKey = null, basePath = '') {
     let blob;
-    if (script.isBinary && script.contentBase64) {
+    if (script.blobId && rawVaultKey) {
+      let encBytes = await idbGet(STORE_BLOBS, script.blobId);
+      if (encBytes && !(encBytes instanceof Uint8Array)) {
+        encBytes = new Uint8Array(encBytes);
+      }
+      if (!encBytes) {
+        const res = await fetch(`${basePath}data/blobs/${script.blobId}.lbt?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('Verschlüsselte Datei konnte nicht geladen werden.');
+        encBytes = new Uint8Array(await res.arrayBuffer());
+      }
+      const plainBytes = await decryptBinaryBlob(rawVaultKey, encBytes);
+      blob = new Blob([plainBytes], {
+        type: script.mimeType || 'application/octet-stream',
+      });
+    } else if (script.isBinary && script.contentBase64) {
       blob = new Blob([b64ToBytes(script.contentBase64)], {
         type: script.mimeType || 'application/octet-stream',
       });
@@ -740,6 +1012,7 @@ window.ToolsCore = (() => {
   return {
     STORE_KV,
     STORE_VERSIONS,
+    STORE_BLOBS,
     DEFAULT_SITE_CONFIG,
     CAT_LABELS,
     bytesToB64,
@@ -747,6 +1020,10 @@ window.ToolsCore = (() => {
     escHtml,
     stripMarkdown,
     renderMarkdown,
+    enhanceSelect,
+    enhanceAllSelects,
+    syncAllSelects,
+    attachRichToolbar,
     formatBytes,
     formatDate,
     formatVersion,
@@ -762,6 +1039,8 @@ window.ToolsCore = (() => {
     decryptSecretWithPassword,
     decryptVaultDoc,
     encryptVaultDoc,
+    encryptBinaryBlob,
+    decryptBinaryBlob,
     idbGet,
     idbPut,
     idbGetAll,
