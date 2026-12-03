@@ -1641,13 +1641,86 @@ body.set-open .panel {
 }
 
 /* =========================
-   Admin Control Studio
+   Admin Control Studio (Full Editor)
    ========================= */
+.announcement-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 24px;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--acc-rgb), .4);
+  background: rgba(var(--acc-rgb), .08);
+  color: var(--paper);
+  font-size: 14.5px;
+}
+
+.announcement-bar b {
+  font: 500 11.5px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--accent);
+  flex: none;
+}
+
+.admin-tabs {
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line2);
+  margin-bottom: 28px;
+}
+
+.admin-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.admin-tabs button {
+  flex: none;
+  padding: 12px 0;
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--dim);
+  position: relative;
+}
+
+.admin-tabs button:hover {
+  color: var(--muted);
+}
+
+.admin-tabs button.on {
+  color: var(--paper);
+}
+
+.admin-tabs button.on::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.admin-pane {
+  display: none;
+}
+
+.admin-pane.on {
+  display: block;
+}
+
 .admin-grid {
   display: grid;
-  grid-template-columns: 1.15fr .85fr;
+  grid-template-columns: 1.25fr .75fr;
   gap: 28px;
   align-items: start;
+}
+
+.admin-grid.even {
+  grid-template-columns: 1fr 1fr;
 }
 
 .admin-card {
@@ -1655,6 +1728,11 @@ body.set-open .panel {
   border-radius: 12px;
   background: var(--bg2);
   padding: 24px;
+}
+
+.admin-card.sticky-preview {
+  position: sticky;
+  top: 84px;
 }
 
 .admin-card h3 {
@@ -1666,6 +1744,147 @@ body.set-open .panel {
   margin: 0 0 18px;
   font-size: 14.5px;
   color: var(--muted);
+}
+
+.code-editor-box {
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #070708;
+}
+
+.code-editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  font: 12px var(--mono);
+  color: var(--dim);
+  background: #0d0d0f;
+}
+
+.code-editor-bar .ce-tools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.code-editor-bar button {
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+
+.code-editor-bar button:hover {
+  color: var(--paper);
+}
+
+.code-editor-box textarea {
+  width: 100%;
+  min-height: 240px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #070708 !important;
+  color: #e4e4e7;
+  padding: 16px;
+  font: 13.5px/1.7 var(--mono);
+  tab-size: 2;
+}
+
+.live-preview-shell {
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 20px;
+}
+
+.live-preview-shell .dl {
+  grid-template-columns: 1fr;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+}
+
+.check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+  margin-top: 6px;
+}
+
+.check-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.inline-input-btn {
+  display: flex;
+  gap: 8px;
+}
+
+.inline-input-btn input {
+  flex: 1;
+}
+
+.dl .go.icon-only {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+}
+
+.dl .go.pinned-on {
+  border-color: rgba(var(--acc-rgb), .6);
+  color: var(--accent);
+}
+
+.user-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+
+.user-table th,
+.user-table td {
+  text-align: left;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.user-table th {
+  font: 500 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--dim);
+}
+
+.audit-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.audit-log li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font: 12.5px/1.5 var(--mono);
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.audit-log span:last-child {
+  color: var(--dim);
+  white-space: nowrap;
 }
 
 .dropzone {

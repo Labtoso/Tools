@@ -28,26 +28,26 @@
       </a>
 
       <nav class="links" id="navLinks" hidden aria-label="Hauptnavigation">
-        <a href="#how" data-i18n="navHow">Architektur</a>
         <a href="#scripts" data-i18n="navScripts">Skripte</a>
-        <a href="#compare" data-i18n="navCompare">C++ vs C#</a>
-        <a href="#reference" data-i18n="navRef">Referenz</a>
-        <a href="#admin" id="navAdminLink" hidden data-i18n="navAdmin">Admin</a>
-        <a href="#faq" data-i18n="navFaq">Hinweise</a>
+        <a href="#admin" data-admin-only hidden data-i18n="navAdmin">Admin-Editor</a>
+        <a href="#how" data-admin-only hidden data-i18n="navHow">Architektur</a>
+        <a href="#compare" data-admin-only hidden data-i18n="navCompare">C++ vs C#</a>
+        <a href="#reference" data-admin-only hidden data-i18n="navRef">Referenz</a>
+        <a href="#faq" data-admin-only hidden data-i18n="navFaq">Hinweise</a>
       </nav>
 
       <span class="role-pill" id="rolePill" hidden>
         <i></i>
-        <span id="rolePillText">user</span>
+        <span id="rolePillText">User</span>
       </span>
 
-      <a class="ib acc" id="navUploadBtn" href="#admin" hidden>
+      <a class="ib acc" id="navUploadBtn" href="#admin" data-admin-only hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
           <polyline points="17 8 12 3 7 8"/>
           <line x1="12" y1="3" x2="12" y2="15"/>
         </svg>
-        <span data-i18n="navUpload">Upload</span>
+        <span data-i18n="navUpload">Editor &amp; Upload</span>
       </a>
 
       <button class="ib wp" id="navLogoutBtn" type="button" hidden>
@@ -77,16 +77,16 @@
 
   <!-- Mobile Navigation Sheet -->
   <div class="sheet" id="sheet">
-    <a href="#how" data-i18n="navHow">Architektur</a>
     <a href="#scripts" data-i18n="navScripts">Skripte</a>
-    <a href="#compare" data-i18n="navCompare">C++ vs C#</a>
-    <a href="#reference" data-i18n="navRef">Referenz</a>
-    <a href="#admin" id="sheetAdminLink" hidden data-i18n="navAdmin">Admin</a>
-    <a href="#faq" data-i18n="navFaq">Hinweise</a>
+    <a href="#admin" data-admin-only hidden data-i18n="navAdmin">Admin-Editor</a>
+    <a href="#how" data-admin-only hidden data-i18n="navHow">Architektur</a>
+    <a href="#compare" data-admin-only hidden data-i18n="navCompare">C++ vs C#</a>
+    <a href="#reference" data-admin-only hidden data-i18n="navRef">Referenz</a>
+    <a href="#faq" data-admin-only hidden data-i18n="navFaq">Hinweise</a>
   </div>
 
   <!-- =========================================================
-       LOGIN GATE (Sole active screen when unauthenticated)
+       LOGIN GATE (Sole active view when unauthenticated)
        ========================================================= -->
   <section class="hero login-hero" id="loginGate">
     <div class="stage" aria-hidden="true">
@@ -112,11 +112,11 @@
         <form class="login-card" id="loginForm" autocomplete="off">
           <div class="eyebrow"><i></i> <span data-i18n="gateEyebrow">Zugangskontrolle</span></div>
           <h2 data-i18n="gateCardTitle">Anmelden</h2>
-          <p class="sub" data-i18n="gateCardSub">Melde dich als User zum Herunterladen oder als Admin zum Hochladen und Verwalten an.</p>
+          <p class="sub" data-i18n="gateCardSub">Melde dich mit deinem Zugang an, um den Skript-Vault freizuschalten.</p>
 
           <div class="field">
             <label for="loginUser" data-i18n="labelUser">Benutzername</label>
-            <input id="loginUser" name="username" type="text" placeholder="user oder admin" required autocomplete="username">
+            <input id="loginUser" name="username" type="text" placeholder="Benutzername" required autocomplete="username">
           </div>
 
           <div class="field">
@@ -157,12 +157,12 @@
         <div class="wrap">
           <div class="htxt">
             <h1>
-              <span data-i18n="heroTitle1">Fake Viren.</span><br>
-              <span data-i18n="heroTitle2">Echte Remakes.</span><br>
-              <em data-i18n="heroTitle3">Zentral gesichert.</em>
+              <span id="heroLine1">Labtoso Tools.</span><br>
+              <span id="heroLine2">Echte Remakes.</span><br>
+              <em id="heroAccent">Zentral gesichert.</em>
             </h1>
-            <p class="lead" data-i18n="heroLead">
-              Alle Labtoso-Skripte an einem Ort: von klassischen <b>Batch/VBS-Pranks</b> über native <b>C++ Remakes</b> bis zu <b>Android/Kotlin</b>-Builds. Downloads nur nach Login, Uploads exklusiv für Admins.
+            <p class="lead" id="heroLeadText">
+              Alle Skripte an einem Ort: von klassischen Batch/VBS-Demos über native C++ Remakes bis zu Android/Kotlin-Builds. Downloads nur nach Login, Uploads exklusiv für Admins.
             </p>
             <div class="ctas">
               <a class="btn solid" href="#scripts">
@@ -173,19 +173,19 @@
                 </svg>
                 <span data-i18n="heroCtaScripts">Zum Skript-Vault</span>
               </a>
-              <a class="btn" id="heroAdminBtn" href="#admin" hidden>
+              <a class="btn accent-btn" id="heroAdminBtn" href="#admin" data-admin-only hidden>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9"/>
                   <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
                 </svg>
-                <span data-i18n="heroCtaAdmin">Admin Upload öffnen</span>
+                <span data-i18n="heroCtaAdmin">Admin-Editor öffnen</span>
               </a>
-              <a class="btn" href="#reference">
+              <a class="btn" href="#reference" data-admin-only hidden>
                 <span data-i18n="heroCtaRef">Referenz &amp; Builds</span>
               </a>
             </div>
             <div class="meta">
-              <span>Version <b id="metaVersion">1.0.0</b></span>
+              <span>Version <b id="metaVersion">1.1.0</b></span>
               <span>Repo <b>Labtoso/Tools</b></span>
               <span id="metaSession">Eingeloggt als <b>—</b></span>
             </div>
@@ -214,7 +214,7 @@
         <div class="wrap">
           <div class="fr">
             <b id="statScripts">0</b>
-            <span data-i18n="statScriptsDesc">Skripte &amp; Guides im entschlüsselten Vault verfügbar.</span>
+            <span data-i18n="statScriptsDesc">Skripte &amp; Dateien im entschlüsselten Vault verfügbar.</span>
           </div>
           <div class="fr">
             <b>3 Stacks</b>
@@ -227,8 +227,388 @@
         </div>
       </section>
 
-      <!-- Architecture (.chain 3-Column) -->
-      <section class="sec" id="how">
+      <!-- =========================================================
+           SCRIPT VAULT & DOWNLOADS (Visible to User & Admin)
+           User sees ONLY Title, Description, Metadata & Download!
+           ========================================================= -->
+      <section class="sec" id="scripts">
+        <div class="wrap">
+          <div class="sh">
+            <div class="lab" data-i18n="scriptsLab">Skript-Vault</div>
+            <h2>
+              <span id="vaultTitle">Alle Skripte.</span><br>
+              <em id="vaultAccent">Direkt bereit.</em>
+            </h2>
+            <p id="vaultSub">
+              Wähle das gewünschte Skript aus und lade es direkt herunter. Neue Versionen werden manuell vom Admin eingespielt.
+            </p>
+          </div>
+
+          <div class="announcement-bar" id="announcementBar" hidden>
+            <b>INFO</b>
+            <span id="announcementText"></span>
+          </div>
+
+          <div class="vault-bar">
+            <div class="seg" id="catFilter" role="tablist" aria-label="Kategorien">
+              <button type="button" class="on" data-cat="all">Alle</button>
+              <button type="button" data-cat="batch">Batch / VBS</button>
+              <button type="button" data-cat="cpp">C++ Remake</button>
+              <button type="button" data-cat="android">Android / Kotlin</button>
+              <button type="button" data-cat="other">Sonstige</button>
+            </div>
+
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="scriptSearch" type="search" placeholder="Skript oder Dateiname suchen…">
+            </div>
+          </div>
+
+          <div class="dls" id="scriptList"></div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           ADMIN CONTROL STUDIO (Strictly Admin-Only: Sebastian)
+           ========================================================= -->
+      <section class="sec" id="admin" data-admin-only hidden>
+        <div class="wrap">
+          <div class="sh">
+            <div class="lab">Admin-Studio · Vollzugriff</div>
+            <h2>
+              Alles bearbeiten,<br>
+              <em>live steuern.</em>
+            </h2>
+            <p>
+              Vollständiger Editor für Skripte, Titel, Beschreibungen, Seiten-Display, Benutzerkonten, lokale Versionen und direkten GitHub-Push.
+            </p>
+          </div>
+
+          <div class="status-banner" id="syncBanner">
+            <span id="syncStatusText">Vault-Status: Synchronisiert mit Repository</span>
+            <div class="dl-actions">
+              <button class="btn sm" type="button" id="exportVaultBtn">vault.enc.json exportieren</button>
+              <button class="btn sm solid" type="button" id="quickPushBtn">Auf GitHub pushen</button>
+            </div>
+          </div>
+
+          <!-- 4 Admin Studio Tabs -->
+          <div class="admin-tabs" id="adminTabs" role="tablist">
+            <button type="button" class="on" data-atab="editor">01 · Skript-Editor &amp; Upload</button>
+            <button type="button" data-atab="display">02 · Seiten-Display</button>
+            <button type="button" data-atab="users">03 · Benutzer &amp; Rollen</button>
+            <button type="button" data-atab="publish">04 · GitHub Push &amp; Versionen</button>
+          </div>
+
+          <!-- Admin Tab 1: Split-View Script Editor & Live Preview -->
+          <div class="admin-pane on" data-apane="editor">
+            <div class="admin-grid">
+              <div class="admin-card">
+                <h3 id="uploadFormHeading">Neues Skript erstellen / hochladen</h3>
+                <p class="card-sub">Datei per Drag &amp; Drop laden oder direkt im integrierten Editor schreiben. Rechts siehst du sofort die Live-Vorschau.</p>
+
+                <form id="uploadForm">
+                  <input type="hidden" id="editScriptId" value="">
+
+                  <div class="dropzone" id="dropzone" tabindex="0" role="button">
+                    <input type="file" id="fileInput" hidden>
+                    <b id="dropTitle">Datei hier ablegen oder klicken</b>
+                    <span id="dropMeta">Beliebige Skripte (.bat, .vbs, .cpp, .cs, .kt, .ps1, .py, .md) oder Binaries (.exe, .apk, .zip)</span>
+                  </div>
+
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="fTitle">Titel *</label>
+                      <input id="fTitle" type="text" placeholder="z. B. Browser-Opener C++ Remake" required>
+                    </div>
+                    <div class="field">
+                      <label for="fBadge">Badge / Label (optional)</label>
+                      <input id="fBadge" type="text" placeholder="z. B. Neu, Remake, Stable">
+                    </div>
+                  </div>
+
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="fFilename">Dateiname *</label>
+                      <input id="fFilename" type="text" placeholder="z. B. browser_opener.cpp" required>
+                    </div>
+                    <div class="field">
+                      <label for="fCategory">Kategorie</label>
+                      <select id="fCategory">
+                        <option value="batch">Batch / VBS</option>
+                        <option value="cpp">C++ Remake</option>
+                        <option value="android">Android / Kotlin</option>
+                        <option value="other">Sonstige</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="fVersion">Version</label>
+                      <div class="inline-input-btn">
+                        <input id="fVersion" type="text" value="1.0.0" placeholder="1.0.0">
+                        <button type="button" class="btn sm" id="bumpVersionBtn" title="Patch erhöhen">+0.0.1</button>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="fPlatform">Plattform</label>
+                      <input id="fPlatform" type="text" value="Windows" placeholder="Windows / Android">
+                    </div>
+                  </div>
+
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="fVisibility">Sichtbarkeit</label>
+                      <select id="fVisibility">
+                        <option value="public">Für User &amp; Admin sichtbar</option>
+                        <option value="admin">Nur für Admin sichtbar (Entwurf)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label>Hervorheben</label>
+                      <label class="check-row">
+                        <input id="fPinned" type="checkbox">
+                        <span>Oben im Vault anpinnen (★)</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="fDesc">Beschreibung *</label>
+                    <textarea id="fDesc" style="min-height:88px;font-family:var(--sans);" placeholder="Klare Beschreibung, was das Skript macht, Voraussetzungen und Hinweise für User…"></textarea>
+                  </div>
+
+                  <div class="field">
+                    <label for="fStop">Stopp- / Hinweis-Befehl (optional)</label>
+                    <input id="fStop" type="text" placeholder="z. B. Strg + C oder adb shell am force-stop ...">
+                  </div>
+
+                  <div class="field" id="codeFieldWrap">
+                    <label for="fContent">Integrierter Skript-Editor</label>
+                    <div class="code-editor-box">
+                      <div class="code-editor-bar">
+                        <span id="ceStats">0 Zeilen · 0 B</span>
+                        <div class="ce-tools">
+                          <button type="button" id="ceInsertTpl">Vorlage einfügen</button>
+                          <button type="button" id="ceClear">Leeren</button>
+                        </div>
+                      </div>
+                      <textarea id="fContent" spellcheck="false" placeholder="@echo off&#10;:: Skript-Inhalt hier schreiben oder Datei oben ablegen…"></textarea>
+                    </div>
+                  </div>
+
+                  <div class="admin-actions">
+                    <button class="btn solid sm" type="submit" id="saveScriptBtn">Im Vault speichern</button>
+                    <button class="btn sm" type="button" id="cancelEditBtn" hidden>Bearbeitung abbrechen</button>
+                  </div>
+                  <div class="form-ok" id="uploadSuccess" hidden></div>
+                  <div class="form-err" id="uploadError" hidden></div>
+                </form>
+              </div>
+
+              <!-- Right: Live Display Preview -->
+              <div class="admin-card sticky-preview">
+                <h3>Live-Vorschau</h3>
+                <p class="card-sub">Exakte Anzeige, wie das Skript im Vault für eingeloggte User erscheint.</p>
+                <div class="live-preview-shell" id="livePreview"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Tab 2: Site Display & Content Customization -->
+          <div class="admin-pane" data-apane="display">
+            <div class="admin-grid even">
+              <div class="admin-card">
+                <h3>Hero &amp; Seiten-Überschriften</h3>
+                <p class="card-sub">Passe alle sichtbaren Überschriften, Beschreibungen und das Info-Banner direkt an.</p>
+                <form id="displayForm">
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="dHero1">Hero Zeile 1</label>
+                      <input id="dHero1" type="text">
+                    </div>
+                    <div class="field">
+                      <label for="dHero2">Hero Zeile 2</label>
+                      <input id="dHero2" type="text">
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="dHeroAccent">Hero Zeile 3 (Kursiv-Akzent)</label>
+                    <input id="dHeroAccent" type="text">
+                  </div>
+                  <div class="field">
+                    <label for="dHeroLead">Hero Beschreibung</label>
+                    <textarea id="dHeroLead" style="min-height:84px;font-family:var(--sans);"></textarea>
+                  </div>
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="dVaultTitle">Vault Titel</label>
+                      <input id="dVaultTitle" type="text">
+                    </div>
+                    <div class="field">
+                      <label for="dVaultAccent">Vault Kursiv-Akzent</label>
+                      <input id="dVaultAccent" type="text">
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="dVaultSub">Vault Beschreibung</label>
+                    <input id="dVaultSub" type="text">
+                  </div>
+                  <div class="field">
+                    <label for="dAnnouncement">Info-Banner im Vault (leer = ausgeblendet)</label>
+                    <input id="dAnnouncement" type="text" placeholder="z. B. Neues C++ Remake v2.0 verfügbar">
+                  </div>
+                  <div class="admin-actions">
+                    <button class="btn solid sm" type="submit">Display-Einstellungen speichern</button>
+                    <button class="btn sm" type="button" id="resetDisplayBtn">Standard wiederherstellen</button>
+                  </div>
+                  <div class="form-ok" id="displayOk" hidden></div>
+                </form>
+              </div>
+
+              <div class="admin-card">
+                <h3>Rollen-Übersicht</h3>
+                <p class="card-sub">Zusammenfassung der aktuellen Trennung zwischen User und Admin:</p>
+                <ul class="steps">
+                  <li><b>User-Account (<code>User</code>):</b> Sieht nach dem Login ausschließlich den Hero-Header und die freigegebenen Skripte (Titel, Beschreibung, Download-Button). Keine Code-Vorschau, kein Admin-Studio, keine Entwickler-Referenz.</li>
+                  <li><b>Admin-Account (<code>Sebastian</code>):</b> Sieht alle Skripte inkl. Entwürfe, kann Reihenfolge ändern, anpinnen, Titel/Beschreibungen/Code live bearbeiten, neue Dateien hochladen, User verwalten und direkt auf GitHub pushen.</li>
+                  <li><b>Ohne Login:</b> Ausschließlich Login-Screen. Alle Skript-Daten sind AES-256-GCM-verschlüsselt.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Tab 3: Users & Roles -->
+          <div class="admin-pane" data-apane="users">
+            <div class="admin-grid even">
+              <div class="admin-card">
+                <h3>Aktive Accounts</h3>
+                <p class="card-sub">Alle Konten in <code>data/auth.json</code> (Passwörter sind ausschließlich PBKDF2-gewrappt).</p>
+                <table class="user-table">
+                  <thead>
+                    <tr>
+                      <th>Benutzername</th>
+                      <th>Rolle</th>
+                      <th>Aktion</th>
+                    </tr>
+                  </thead>
+                  <tbody id="userTableBody"></tbody>
+                </table>
+
+                <h3 style="margin-top:26px;">Passwort ändern</h3>
+                <p class="card-sub">Setzt ein neues Passwort und wrappt den AES-Vault-Schlüssel neu.</p>
+                <div class="form-2col">
+                  <div class="field">
+                    <label for="pwTargetUser">Account</label>
+                    <select id="pwTargetUser"></select>
+                  </div>
+                  <div class="field">
+                    <label for="pwNewVal">Neues Passwort</label>
+                    <input id="pwNewVal" type="password" placeholder="Mind. 8 Zeichen">
+                  </div>
+                </div>
+                <div class="admin-actions">
+                  <button class="btn sm solid" type="button" id="updatePwBtn">Passwort aktualisieren</button>
+                  <button class="btn sm" type="button" id="exportAuthBtn">auth.json exportieren</button>
+                </div>
+                <div class="form-ok" id="pwOk" hidden></div>
+                <div class="form-err" id="pwErr" hidden></div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:24px;">
+                <div class="admin-card">
+                  <h3>Neuen Account anlegen</h3>
+                  <p class="card-sub">Erstellt einen zusätzlichen User- oder Admin-Zugang.</p>
+                  <form id="addUserForm">
+                    <div class="form-2col">
+                      <div class="field">
+                        <label for="newUsername">Benutzername</label>
+                        <input id="newUsername" type="text" placeholder="z. B. Gast" required>
+                      </div>
+                      <div class="field">
+                        <label for="newUserRole">Rolle</label>
+                        <select id="newUserRole">
+                          <option value="user">User (Nur Download)</option>
+                          <option value="admin">Admin (Vollzugriff)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="newUserPass">Passwort</label>
+                      <input id="newUserPass" type="password" placeholder="Mind. 8 Zeichen" required>
+                    </div>
+                    <button class="btn sm solid" type="submit">Account hinzufügen</button>
+                    <div class="form-ok" id="addUserOk" hidden></div>
+                    <div class="form-err" id="addUserErr" hidden></div>
+                  </form>
+                </div>
+
+                <div class="admin-card">
+                  <h3>Aktivitäts-Log</h3>
+                  <p class="card-sub">Lokales Protokoll deiner letzten Admin-Aktionen.</p>
+                  <ul class="audit-log" id="auditLogList"></ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Tab 4: GitHub Push, Backup & Version History -->
+          <div class="admin-pane" data-apane="publish">
+            <div class="admin-grid even">
+              <div class="admin-card">
+                <h3>GitHub Auto-Push</h3>
+                <p class="card-sub">Veröffentlicht <code>data/vault.enc.json</code> &amp; <code>data/auth.json</code> direkt in <code>Labtoso/Tools</code> (<code>main</code>) und triggert GitHub Pages automatisch.</p>
+                <div class="form-2col">
+                  <div class="field">
+                    <label for="ghRepo">Repository</label>
+                    <input id="ghRepo" type="text" value="Labtoso/Tools">
+                  </div>
+                  <div class="field">
+                    <label for="ghBranch">Branch</label>
+                    <input id="ghBranch" type="text" value="main">
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="ghToken">GitHub Fine-Grained Token (nur lokal im Browser gespeichert)</label>
+                  <input id="ghToken" type="password" placeholder="github_pat_...">
+                </div>
+                <div class="admin-actions">
+                  <button class="btn sm" type="button" id="saveGhBtn">Token speichern</button>
+                  <button class="btn sm accent-btn" type="button" id="pushGhBtn">Vault + Auth pushen</button>
+                </div>
+                <div class="form-ok" id="ghOk" hidden></div>
+                <div class="form-err" id="ghErr" hidden></div>
+
+                <div style="margin-top:24px;padding-top:18px;border-top:1px solid var(--line);">
+                  <h3 style="font-size:17px;">Backup Import / Export</h3>
+                  <p class="card-sub">Exportiere verschlüsselte Dateien für dein lokales Repo <code>p:\KI\Websites\Tools\data\</code> oder spiele ein Backup ein.</p>
+                  <div class="admin-actions">
+                    <button class="btn sm" type="button" id="exportVaultBtn2">vault.enc.json exportieren</button>
+                    <button class="btn sm" type="button" id="importVaultBtn">vault.enc.json importieren</button>
+                    <input type="file" id="importVaultFile" accept=".json" hidden>
+                  </div>
+                </div>
+              </div>
+
+              <div class="admin-card">
+                <h3>Lokale Versions-Historie</h3>
+                <p class="card-sub">Jeder Upload, jede Änderung und jede Display-Anpassung erzeugt automatisch einen wiederherstellbaren Snapshot.</p>
+                <ul class="version-list" id="versionList"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           ADMIN-ONLY CONTEXT & REFERENCE SECTIONS
+           (Hidden for standard User so User is strictly Download-only)
+           ========================================================= -->
+      <section class="sec" id="how" data-admin-only hidden>
         <div class="wrap">
           <div class="sh rv">
             <div class="lab" data-i18n="howLab">Architektur &amp; Kontext</div>
@@ -237,7 +617,7 @@
               <em data-i18n="howTitle2">ein geschützter Vault.</em>
             </h2>
             <p data-i18n="howSub">
-              Strukturierte Übersicht aus den beiden Gemini-Konversationen: von den klassischen Windows-Batch-Konzepten über native C++ Remakes bis zum Kotlin-Android-Build.
+              Strukturierte Übersicht aus den beiden Gemini-Konversationen: von klassischen Windows-Batch-Konzepten über native C++ Remakes bis zum Kotlin-Android-Build.
             </p>
           </div>
 
@@ -279,44 +659,7 @@
         </div>
       </section>
 
-      <!-- Script Vault & Downloads (.dls) -->
-      <section class="sec" id="scripts">
-        <div class="wrap">
-          <div class="sh rv">
-            <div class="lab" data-i18n="scriptsLab">Skript-Vault</div>
-            <h2>
-              <span data-i18n="scriptsTitle1">Alle Skripte.</span><br>
-              <em data-i18n="scriptsTitle2">Direkt bereit.</em>
-            </h2>
-            <p data-i18n="scriptsSub">
-              Gefiltert nach Kategorie, lokal entschlüsselt im Browser. Neue Dateien lädt ausschließlich der Admin-Account manuell hoch.
-            </p>
-          </div>
-
-          <div class="vault-bar">
-            <div class="seg" id="catFilter" role="tablist" aria-label="Kategorien">
-              <button type="button" class="on" data-cat="all">Alle</button>
-              <button type="button" data-cat="batch">Batch / VBS</button>
-              <button type="button" data-cat="cpp">C++ Remake</button>
-              <button type="button" data-cat="android">Android / Kotlin</button>
-              <button type="button" data-cat="other">Sonstige</button>
-            </div>
-
-            <div class="search-box">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="11" cy="11" r="8"/>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-              </svg>
-              <input id="scriptSearch" type="search" placeholder="Skript oder Dateiname suchen…">
-            </div>
-          </div>
-
-          <div class="dls" id="scriptList"></div>
-        </div>
-      </section>
-
-      <!-- Interactive Stack Comparison (.mix & .demo 1:1 Streyn) -->
-      <section class="sec" id="compare">
+      <section class="sec" id="compare" data-admin-only hidden>
         <div class="wrap">
           <div class="sh rv">
             <div class="lab" data-i18n="cmpLab">Sprachwahl</div>
@@ -390,8 +733,7 @@
         </div>
       </section>
 
-      <!-- Reference & Build Guides (.tabs & .term 1:1 Streyn) -->
-      <section class="sec" id="reference">
+      <section class="sec" id="reference" data-admin-only hidden>
         <div class="wrap">
           <div class="sh rv">
             <div class="lab" data-i18n="refLab">Referenz &amp; Builds</div>
@@ -412,7 +754,6 @@
             <button type="button" data-tab="sync">GitHub Sync</button>
           </div>
 
-          <!-- Pane: Batch -->
           <div class="pane on" data-pane="batch">
             <div class="term">
               <div class="term-h">
@@ -442,7 +783,6 @@ mode con: cols=100 lines=30
             </ol>
           </div>
 
-          <!-- Pane: C++ -->
           <div class="pane" data-pane="cpp">
             <div class="term">
               <div class="term-h">
@@ -463,7 +803,6 @@ g++ -O2 -std=c++17 main.cpp resource.res -o ToolRemake.exe -mwindows -static</pr
             </ol>
           </div>
 
-          <!-- Pane: Android -->
           <div class="pane" data-pane="android">
             <div class="term">
               <div class="term-h">
@@ -487,7 +826,6 @@ adb shell am force-stop de.labtoso.browseropener</pre>
             </ol>
           </div>
 
-          <!-- Pane: Stop -->
           <div class="pane" data-pane="stop">
             <div class="term">
               <div class="term-h">
@@ -510,7 +848,6 @@ adb shell am force-stop de.labtoso.browseropener</pre>
             </ol>
           </div>
 
-          <!-- Pane: GitHub Sync -->
           <div class="pane" data-pane="sync">
             <div class="term">
               <div class="term-h">
@@ -526,184 +863,15 @@ git push origin main
 # -> baut &amp; deployt automatisch auf GitHub Pages</pre>
             </div>
             <ol class="steps">
-              <li><b>Direkt im Browser pushen:</b> Als Admin kannst du im Admin-Studio einen GitHub Fine-Grained Token (nur <code>Labtoso/Tools</code>, <code>Contents: Read &amp; Write</code>) lokal speichern.</li>
-              <li><b>Verschlüsselter Commit:</b> Beim Klick auf „Auf GitHub pushen“ wird nur die <b>AES-256-GCM</b>-verschlüsselte <code>data/vault.enc.json</code> aktualisiert.</li>
-              <li><b>Auto-Deploy:</b> Jeder Push auf <code>main</code> triggert <code>static.yml</code> und schaltet neue Skripte automatisch für eingeloggte User frei.</li>
+              <li><b>Direkt im Browser pushen:</b> Im Tab „04 · GitHub Push &amp; Versionen“ kannst du einen Fine-Grained Token (nur <code>Labtoso/Tools</code>, <code>Contents: Write</code>) lokal speichern.</li>
+              <li><b>Verschlüsselter Commit:</b> Beim Push wird ausschließlich die <b>AES-256-GCM</b>-verschlüsselte <code>data/vault.enc.json</code> sowie <code>data/auth.json</code> aktualisiert.</li>
+              <li><b>Auto-Deploy:</b> Jeder Push auf <code>main</code> triggert <code>static.yml</code> und schaltet neue Skripte automatisch live.</li>
             </ol>
           </div>
         </div>
       </section>
 
-      <!-- =========================================================
-           ADMIN CONTROL STUDIO (Strictly hidden for normal users)
-           ========================================================= -->
-      <section class="sec" id="admin" hidden>
-        <div class="wrap">
-          <div class="sh">
-            <div class="lab">Admin-Bereich · Vollzugriff</div>
-            <h2>
-              Skripte hochladen,<br>
-              <em>Versionen steuern.</em>
-            </h2>
-            <p>
-              Nur sichtbar mit Admin-Rechten. Lade Skripte manuell hoch, bearbeite Metadaten, verwalte Zugänge und synchronisiere verschlüsselt ins GitHub-Repo <code>Labtoso/Tools</code>.
-            </p>
-          </div>
-
-          <div class="status-banner" id="syncBanner">
-            <span id="syncStatusText">Vault-Status: Synchronisiert mit Repository</span>
-            <div class="dl-actions">
-              <button class="btn sm" type="button" id="exportVaultBtn">vault.enc.json exportieren</button>
-              <button class="btn sm solid" type="button" id="quickPushBtn">Auf GitHub pushen</button>
-            </div>
-          </div>
-
-          <div class="admin-grid">
-            <!-- Left: Upload / Edit Form -->
-            <div class="admin-card">
-              <h3 id="uploadFormHeading">Neues Skript manuell hochladen</h3>
-              <p class="card-sub">Datei per Drag &amp; Drop wählen (.bat, .vbs, .cpp, .cs, .kt, .exe, .apk, .zip, .md …) oder Code direkt eingeben.</p>
-
-              <form id="uploadForm">
-                <input type="hidden" id="editScriptId" value="">
-
-                <div class="dropzone" id="dropzone" tabindex="0" role="button">
-                  <input type="file" id="fileInput" hidden>
-                  <b id="dropTitle">Datei hier ablegen oder klicken</b>
-                  <span id="dropMeta">Unterstützt Text-Skripte &amp; Binärdateien (lokal in IndexedDB, verschlüsselt im Export)</span>
-                </div>
-
-                <div class="form-2col">
-                  <div class="field">
-                    <label for="fTitle">Titel *</label>
-                    <input id="fTitle" type="text" placeholder="z. B. Browser-Opener C++" required>
-                  </div>
-                  <div class="field">
-                    <label for="fFilename">Dateiname *</label>
-                    <input id="fFilename" type="text" placeholder="z. B. browser_opener.cpp" required>
-                  </div>
-                </div>
-
-                <div class="form-2col">
-                  <div class="field">
-                    <label for="fCategory">Kategorie</label>
-                    <select id="fCategory">
-                      <option value="batch">Batch / VBS</option>
-                      <option value="cpp">C++ Remake</option>
-                      <option value="android">Android / Kotlin</option>
-                      <option value="other">Sonstige</option>
-                    </select>
-                  </div>
-                  <div class="field">
-                    <label for="fVersion">Version</label>
-                    <input id="fVersion" type="text" value="1.0.0" placeholder="1.0.0">
-                  </div>
-                </div>
-
-                <div class="form-2col">
-                  <div class="field">
-                    <label for="fPlatform">Plattform</label>
-                    <input id="fPlatform" type="text" value="Windows" placeholder="Windows / Android">
-                  </div>
-                  <div class="field">
-                    <label for="fVisibility">Sichtbarkeit</label>
-                    <select id="fVisibility">
-                      <option value="public">Für User &amp; Admin sichtbar</option>
-                      <option value="admin">Nur für Admin sichtbar</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="field">
-                  <label for="fDesc">Beschreibung</label>
-                  <input id="fDesc" type="text" placeholder="Kurzbeschreibung, Funktion oder Build-Hinweis">
-                </div>
-
-                <div class="field">
-                  <label for="fStop">Stopp- / Beenden-Hinweis</label>
-                  <input id="fStop" type="text" placeholder="z. B. Strg + C oder taskkill /f /im wscript.exe">
-                </div>
-
-                <div class="field" id="codeFieldWrap">
-                  <label for="fContent">Skript-Inhalt (bei Textdateien direkt editierbar)</label>
-                  <textarea id="fContent" placeholder="@echo off&#10;..."></textarea>
-                </div>
-
-                <div class="admin-actions">
-                  <button class="btn solid sm" type="submit" id="saveScriptBtn">Im Vault speichern</button>
-                  <button class="btn sm" type="button" id="cancelEditBtn" hidden>Bearbeitung abbrechen</button>
-                </div>
-                <div class="form-ok" id="uploadSuccess" hidden></div>
-                <div class="form-err" id="uploadError" hidden></div>
-              </form>
-            </div>
-
-            <!-- Right: GitHub Auto-Push + Passwords + Version History -->
-            <div style="display:flex;flex-direction:column;gap:24px;">
-              <!-- GitHub Auto-Publish -->
-              <div class="admin-card">
-                <h3>GitHub Auto-Push</h3>
-                <p class="card-sub">Optional: Speichere deinen GitHub Token (<code>Contents: Write</code> für <code>Labtoso/Tools</code>) lokal im Admin-Browser, um Uploads direkt zu veröffentlichen.</p>
-                <div class="form-2col">
-                  <div class="field">
-                    <label for="ghRepo">Repository</label>
-                    <input id="ghRepo" type="text" value="Labtoso/Tools">
-                  </div>
-                  <div class="field">
-                    <label for="ghBranch">Branch</label>
-                    <input id="ghBranch" type="text" value="main">
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="ghToken">GitHub Personal Access Token (nur lokal gespeichert)</label>
-                  <input id="ghToken" type="password" placeholder="github_pat_...">
-                </div>
-                <div class="admin-actions">
-                  <button class="btn sm" type="button" id="saveGhBtn">Token speichern</button>
-                  <button class="btn sm accent-btn" type="button" id="pushGhBtn">Vault + Auth pushen</button>
-                </div>
-                <div class="form-ok" id="ghOk" hidden></div>
-                <div class="form-err" id="ghErr" hidden></div>
-              </div>
-
-              <!-- User & Password Management -->
-              <div class="admin-card">
-                <h3>Zugänge &amp; Passwörter</h3>
-                <p class="card-sub">Ändert das Passwort per PBKDF2-Key-Wrapping (erzeugt neue <code>data/auth.json</code>).</p>
-                <div class="form-2col">
-                  <div class="field">
-                    <label for="pwTargetUser">Account</label>
-                    <select id="pwTargetUser">
-                      <option value="user">user (Standard-User)</option>
-                      <option value="admin">admin (Administrator)</option>
-                    </select>
-                  </div>
-                  <div class="field">
-                    <label for="pwNewVal">Neues Passwort</label>
-                    <input id="pwNewVal" type="password" placeholder="Mind. 8 Zeichen">
-                  </div>
-                </div>
-                <div class="admin-actions">
-                  <button class="btn sm" type="button" id="updatePwBtn">Passwort aktualisieren</button>
-                  <button class="btn sm" type="button" id="exportAuthBtn">auth.json exportieren</button>
-                </div>
-                <div class="form-ok" id="pwOk" hidden></div>
-                <div class="form-err" id="pwErr" hidden></div>
-              </div>
-
-              <!-- Local Version Snapshots -->
-              <div class="admin-card">
-                <h3>Lokale Versions-Historie</h3>
-                <p class="card-sub">Jede Änderung wird lokal als Snapshot gesichert (1-Klick-Rollback).</p>
-                <ul class="version-list" id="versionList"></ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- FAQ / Notes (.notes 1:1 Streyn) -->
-      <section class="sec" id="faq">
+      <section class="sec" id="faq" data-admin-only hidden>
         <div class="wrap">
           <div class="sh rv">
             <div class="lab">Hinweise</div>
@@ -717,12 +885,12 @@ git push origin main
               <p>Alle Skript-Inhalte liegen AES-256-GCM-verschlüsselt in <code>data/vault.enc.json</code>. Erst nach gültigem Login wird der Vault-Schlüssel via PBKDF2 lokal im Browser entsperrt.</p>
             </div>
             <div>
-              <h4>Was ist der Unterschied zwischen User und Admin?</h4>
-              <p>Der <b>User</b>-Account darf freigegebene Skripte ansehen und herunterladen. Nur der <b>Admin</b>-Account kann Dateien hochladen, bearbeiten, verstecken, löschen, Passwörter ändern und auf GitHub pushen.</p>
+              <h4>Was kann der User-Account?</h4>
+              <p>Der normale <b>User</b> sieht ausschließlich Titel, Beschreibung und den <b>Download</b>-Button der freigegebenen Skripte – keinerlei Edit-, Upload-, Code- oder Admin-Funktionen.</p>
             </div>
             <div>
               <h4>Wie bleiben Admin-Uploads auf GitHub Pages dauerhaft?</h4>
-              <p>Uploads landen sofort in der lokalen IndexedDB des Browsers. Über „Auf GitHub pushen“ (mit Fine-Grained Token) oder Export von <code>data/vault.enc.json</code> ins lokale Repo <code>p:\KI\Websites\Tools</code> gehen sie für alle live.</p>
+              <p>Uploads landen sofort in der lokalen IndexedDB des Browsers. Über „Auf GitHub pushen“ (mit Fine-Grained Token) oder Export von <code>data/vault.enc.json</code> ins Repo gehen sie für alle live.</p>
             </div>
             <div>
               <h4>Warum meldet Windows SmartScreen unsignierte EXEs?</h4>
@@ -798,7 +966,7 @@ git push origin main
     </small>
   </aside>
 
-  <!-- Code / Script Preview Modal -->
+  <!-- Code / Script Preview Modal (Admin-Only) -->
   <div class="modal" id="previewModal" aria-hidden="true">
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
       <div class="modal-h">
