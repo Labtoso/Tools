@@ -21,10 +21,8 @@
   };
 
   function applyAccent(accent) {
-    localStorage.setItem('tools_accent', accent);
-    if (accent === 'amber') document.documentElement.removeAttribute('data-accent');
-    else document.documentElement.setAttribute('data-accent', accent);
-    $$('#accentChoice button').forEach((b) => b.classList.toggle('on', b.dataset.accent === accent));
+    const key = C.applyAccentColor(accent);
+    $$('#accentChoice button').forEach((b) => b.classList.toggle('on', b.dataset.accent === key));
   }
 
   function setPreviewOpen(open) {
@@ -40,8 +38,9 @@
     state.lbIndex = Math.max(0, Math.min(index, images.length - 1));
     updateLightbox();
     const lb = $('#lightbox');
+    lb.hidden = false;
     lb.classList.remove('zoom');
-    lb.classList.add('open');
+    requestAnimationFrame(() => lb.classList.add('open'));
     lb.setAttribute('aria-hidden', 'false');
   }
 
@@ -49,6 +48,7 @@
     const lb = $('#lightbox');
     lb.classList.remove('open', 'zoom');
     lb.setAttribute('aria-hidden', 'true');
+    lb.hidden = true;
   }
 
   function updateLightbox() {
@@ -104,15 +104,15 @@
   }
 
   function updateSyncBanner() {
-    const banner = $('#syncBanner');
+    const banner = $('.admin-banner');
     const txt = $('#syncStatusText');
     const ver = state.vault?.vaultVersion || '1.1.0';
-    if (state.localDirty) {
-      banner.classList.add('unsynced');
-      txt.textContent = `v${ver} · Ungesicherte lokale Änderungen`;
-    } else {
-      banner.classList.remove('unsynced');
-      txt.textContent = `v${ver} · Synchronisiert`;
+    if (banner) banner.style.borderColor = state.localDirty ? 'rgba(var(--acc-rgb), .55)' : 'var(--line)';
+    if (txt) {
+      txt.textContent = state.localDirty
+        ? `v${ver} · Lokale Änderungen noch nicht gepusht`
+        : `v${ver} · Synchronisiert`;
+      txt.style.color = state.localDirty ? 'var(--accent)' : 'var(--muted)';
     }
     $('#sideScriptCount').textContent = String(state.vault?.scripts?.length || 0);
     $('#sideUserCount').textContent = String(state.authDoc?.users?.length || 0);
@@ -699,6 +699,7 @@
 
     $('#rolePillText').textContent = `${state.session.username} · Admin`;
     $('#adminShell').hidden = false;
+    C.startAmbientCanvas($('#adminCanvas'));
 
     const mq = window.matchMedia('(max-width: 1020px)');
     const syncSideBtn = () => {

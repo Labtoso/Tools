@@ -92,19 +92,23 @@ window.ToolsCore = (() => {
       displayName: session.displayName || session.username,
       vk: bytesToB64(rawVaultKey),
     };
-    const encoded = encodeURIComponent(bytesToB64(new TextEncoder().encode(JSON.stringify(payload))));
+    const rawB64 = bytesToB64(new TextEncoder().encode(JSON.stringify(payload)));
+    const encoded = encodeURIComponent(rawB64);
     const secure = location.protocol === 'https:' ? '; Secure' : '';
     const age = remember ? `; max-age=${SESSION_MAX_AGE}` : '';
-    document.cookie = `${SESSION_COOKIE}=${encoded}; path=/; SameSite=Strict${age}${secure}`;
+    document.cookie = `${SESSION_COOKIE}=${encoded}; path=/; SameSite=Lax${age}${secure}`;
+    try {
+      sessionStorage.setItem(SESSION_COOKIE, rawB64);
+      if (remember) localStorage.setItem(SESSION_COOKIE, rawB64);
+      else localStorage.removeItem(SESSION_COOKIE);
+    } catch {
+      return;
+    }
   }
 
-  function readSessionCookie() {
-    const parts = document.cookie ? document.cookie.split('; ') : [];
-    const prefix = `${SESSION_COOKIE}=`;
-    const match = parts.find((p) => p.startsWith(prefix));
-    if (!match) return null;
+  function decodeSessionB64(rawB64) {
+    if (!rawB64) return null;
     try {
-      const rawB64 = decodeURIComponent(match.slice(prefix.length));
       const obj = JSON.parse(new TextDecoder().decode(b64ToBytes(rawB64)));
       if (!obj || !obj.username || !obj.role || !obj.vk) return null;
       return {
@@ -116,14 +120,38 @@ window.ToolsCore = (() => {
         rawVaultKey: b64ToBytes(obj.vk),
       };
     } catch {
-      clearSessionCookie();
       return null;
     }
   }
 
+  function readSessionCookie() {
+    const parts = document.cookie ? document.cookie.split('; ') : [];
+    const prefix = `${SESSION_COOKIE}=`;
+    const match = parts.find((p) => p.startsWith(prefix));
+    if (match) {
+      const parsed = decodeSessionB64(decodeURIComponent(match.slice(prefix.length)));
+      if (parsed) return parsed;
+    }
+    try {
+      const fromSession = decodeSessionB64(sessionStorage.getItem(SESSION_COOKIE));
+      if (fromSession) return fromSession;
+      const fromLocal = decodeSessionB64(localStorage.getItem(SESSION_COOKIE));
+      if (fromLocal) return fromLocal;
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
   function clearSessionCookie() {
     const secure = location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0; SameSite=Strict${secure}`;
+    document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0; SameSite=Lax${secure}`;
+    try {
+      sessionStorage.removeItem(SESSION_COOKIE);
+      localStorage.removeItem(SESSION_COOKIE);
+    } catch {
+      return;
+    }
   }
 
   async function deriveKek(password, saltBytes, iterations = 150000) {
@@ -288,13 +316,29 @@ window.ToolsCore = (() => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const ACCENTS = {
+    amber: { hex: '#e09145', rgb: '224, 145, 69', ink: '#1a0f05' },
+    plum: { hex: '#b56c9e', rgb: '181, 108, 158', ink: '#1a0914' },
+    crimson: { hex: '#d95d5d', rgb: '217, 93, 93', ink: '#1a0606' },
+    sage: { hex: '#8fb89d', rgb: '143, 184, 157', ink: '#08120c' },
+    silver: { hex: '#d4d4d8', rgb: '212, 212, 216', ink: '#0b0b0c' },
+  };
+
+  function applyAccentColor(accent) {
+    const key = ACCENTS[accent] ? accent : 'amber';
+    const def = ACCENTS[key];
+    localStorage.setItem('tools_accent', key);
+    const root = document.documentElement;
+    if (key === 'amber') root.removeAttribute('data-accent');
+    else root.setAttribute('data-accent', key);
+    root.style.setProperty('--accent', def.hex);
+    root.style.setProperty('--acc-rgb', def.rgb);
+    root.style.setProperty('--ink', def.ink);
+    return key;
+  }
+
   function applyStoredAccent() {
-    const allowed = new Set(['amber', 'crimson', 'sage', 'silver']);
-    const saved = localStorage.getItem('tools_accent');
-    const accent = allowed.has(saved) ? saved : 'amber';
-    if (accent === 'amber') document.documentElement.removeAttribute('data-accent');
-    else document.documentElement.setAttribute('data-accent', accent);
-    return accent;
+    return applyAccentColor(localStorage.getItem('tools_accent') || 'amber');
   }
 
   function startAmbientCanvas(canvasEl) {
@@ -345,15 +389,15 @@ window.ToolsCore = (() => {
       const cols = 64;
 
       const glow = ctx.createRadialGradient(
-        w * 0.74 + mx * 0.8,
+        w * 0.72 + mx * 0.8,
         h * 0.48 + my * 0.8,
-        10,
-        w * 0.74,
+        12,
+        w * 0.72,
         h * 0.48,
-        Math.min(w, h) * 0.55
+        Math.min(w, h) * 0.58
       );
-      glow.addColorStop(0, `rgba(${rgb}, 0.14)`);
-      glow.addColorStop(0.45, `rgba(${rgb}, 0.04)`);
+      glow.addColorStop(0, `rgba(${rgb}, 0.22)`);
+      glow.addColorStop(0.45, `rgba(${rgb}, 0.07)`);
       glow.addColorStop(1, 'rgba(11, 11, 12, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
@@ -361,17 +405,17 @@ window.ToolsCore = (() => {
       for (let r = 0; r < rows; r++) {
         const rn = r / (rows - 1);
         const depth = (rn - 0.5) * 2;
-        const yOffset = depth * Math.min(h * 0.34, 240);
-        const isHeroLine = r === 11 || r === 12 || r === 17;
+        const yOffset = depth * Math.min(h * 0.36, 250);
+        const isHeroLine = r === 9 || r === 13 || r === 14 || r === 19;
 
         ctx.beginPath();
         for (let c = 0; c <= cols; c++) {
           const cn = c / cols;
-          const x = startX + cn * spanX + depth * 42 + mx * (0.3 + rn * 0.7);
-          const wave1 = Math.sin(cn * 5.2 + t + rn * 2.6) * 34;
-          const wave2 = Math.cos(cn * 2.9 - t * 0.75 + rn * 4.1) * 22;
-          const ridge = Math.exp(-Math.pow((cn - 0.58) * 3.1, 2)) * Math.sin(rn * Math.PI) * -58;
-          const y = baseY + yOffset + (wave1 + wave2 + ridge) * (0.45 + Math.sin(rn * Math.PI) * 0.75) + my * (0.2 + rn * 0.6);
+          const x = startX + cn * spanX + depth * 46 + mx * (0.3 + rn * 0.7);
+          const wave1 = Math.sin(cn * 5.2 + t + rn * 2.5) * 38;
+          const wave2 = Math.cos(cn * 3.1 - t * 0.8 + rn * 3.9) * 24;
+          const ridge = Math.exp(-Math.pow((cn - 0.58) * 3.0, 2)) * Math.sin(rn * Math.PI) * -64;
+          const y = baseY + yOffset + (wave1 + wave2 + ridge) * (0.45 + Math.sin(rn * Math.PI) * 0.78) + my * (0.2 + rn * 0.6);
 
           if (c === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
@@ -379,11 +423,11 @@ window.ToolsCore = (() => {
 
         const edgeFade = Math.sin(rn * Math.PI);
         if (isHeroLine) {
-          ctx.strokeStyle = `rgba(${rgb}, ${(0.28 + edgeFade * 0.34).toFixed(3)})`;
-          ctx.lineWidth = 1.35;
+          ctx.strokeStyle = `rgba(${rgb}, ${(0.4 + edgeFade * 0.45).toFixed(3)})`;
+          ctx.lineWidth = 1.6;
         } else {
-          ctx.strokeStyle = `rgba(237, 237, 238, ${(0.035 + edgeFade * 0.095).toFixed(3)})`;
-          ctx.lineWidth = 0.9;
+          ctx.strokeStyle = `rgba(237, 237, 238, ${(0.07 + edgeFade * 0.16).toFixed(3)})`;
+          ctx.lineWidth = 1;
         }
         ctx.stroke();
       }
@@ -425,6 +469,7 @@ window.ToolsCore = (() => {
     loadEncryptedVaultDocument,
     downloadScript,
     triggerJsonDownload,
+    applyAccentColor,
     applyStoredAccent,
     startAmbientCanvas,
   };
