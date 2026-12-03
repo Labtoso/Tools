@@ -70,11 +70,36 @@ window.ToolsCore = (() => {
     }
   }
 
+  function formatVersion(v = '1.0.0') {
+    const raw = String(v || '1.0.0').trim();
+    if (!raw) return 'v1.0.0';
+    if (/^[vV]\d/.test(raw)) return raw;
+    if (/^\d+(\.\d+)*$/.test(raw)) return `v${raw}`;
+    return raw;
+  }
+
+  function bumpVersion(v = '1.0.0', mode = 'auto') {
+    const raw = String(v || '').trim();
+    if (mode === 'vnum' || (mode === 'auto' && /^[vV](\d+)$/.test(raw))) {
+      const m = raw.match(/^([vV])(\d+)$/);
+      const prefix = m ? m[1] : 'V';
+      const num = m ? parseInt(m[2], 10) : 0;
+      return `${prefix}${num + 1}`;
+    }
+    const parts = raw.replace(/^[vV]/, '').split('.').map((x) => parseInt(x, 10));
+    if (parts.length === 3 && !parts.some(Number.isNaN)) {
+      parts[2] += 1;
+      return parts.join('.');
+    }
+    if (parts.length === 2 && !parts.some(Number.isNaN)) {
+      parts[1] += 1;
+      return parts.join('.');
+    }
+    return mode === 'vnum' ? 'V1' : '1.0.1';
+  }
+
   function bumpPatchVersion(v = '1.0.0') {
-    const parts = String(v).split('.').map((x) => parseInt(x, 10));
-    if (parts.length !== 3 || parts.some(Number.isNaN)) return '1.0.1';
-    parts[2] += 1;
-    return parts.join('.');
+    return bumpVersion(v, 'auto');
   }
 
   function getScriptByteSize(script) {
@@ -453,6 +478,8 @@ window.ToolsCore = (() => {
     escHtml,
     formatBytes,
     formatDate,
+    formatVersion,
+    bumpVersion,
     bumpPatchVersion,
     getScriptByteSize,
     saveSessionCookie,

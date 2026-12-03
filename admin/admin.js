@@ -155,14 +155,59 @@
     $('#ceStats').textContent = `${lines} Zeilen · ${C.formatBytes(bytes)}`;
   }
 
+  function renderVersionPresets() {
+    const mode = $('#fVersionMode').value;
+    const wrap = $('#verPresets');
+    const bumpBtn = $('#bumpVersionBtn');
+    const cur = $('#fVersion').value.trim();
+
+    if (mode === 'vnum') {
+      bumpBtn.textContent = '+1';
+      bumpBtn.hidden = false;
+      const presets = ['V1', 'V2', 'V3', 'V4', 'V5'];
+      wrap.innerHTML = presets
+        .map((p) => `<button type="button" class="${cur.toUpperCase() === p ? 'on' : ''}" data-ver="${p}">${p}</button>`)
+        .join('');
+    } else if (mode === 'semver') {
+      bumpBtn.textContent = '+0.0.1';
+      bumpBtn.hidden = false;
+      const presets = ['1.0.0', '1.1.0', '1.2.0', '2.0.0'];
+      wrap.innerHTML = presets
+        .map((p) => `<button type="button" class="${cur === p ? 'on' : ''}" data-ver="${p}">${p}</button>`)
+        .join('');
+    } else {
+      bumpBtn.hidden = true;
+      wrap.innerHTML = '';
+    }
+  }
+
+  function detectVersionMode(ver) {
+    const v = String(ver || '').trim();
+    if (/^[vV]\d+$/.test(v)) return 'vnum';
+    if (/^\d+\.\d+(\.\d+)?$/.test(v)) return 'semver';
+    return 'custom';
+  }
+
+  function populateRefScriptOptions(excludeId = '') {
+    const sel = $('#fRefScript');
+    if (!sel) return;
+    const prev = sel.value;
+    const scripts = (state.vault?.scripts || []).filter((s) => s.id !== excludeId);
+    sel.innerHTML = `<option value="">Keine Verknüpfung</option>` + scripts
+      .map((s) => `<option value="${C.escHtml(s.id)}">${C.escHtml(s.title)} (${C.escHtml(C.formatVersion(s.version || '1.0.0'))})</option>`)
+      .join('');
+    if (scripts.some((s) => s.id === prev)) sel.value = prev;
+  }
+
   function updateLivePreview() {
     const el = $('#livePreview');
     const isBinary = Boolean(state.pendingFile?.isBinary);
     const content = $('#fContent').value || '';
     const title = $('#fTitle').value.trim() || 'Titel';
     const badge = $('#fBadge').value.trim();
+    const lang = $('#fLang').value;
     const cat = C.CAT_LABELS[$('#fCategory').value] || 'Sonstige';
-    const ver = $('#fVersion').value.trim() || '1.0.0';
+    const ver = $('#fVersion').value.trim() || 'V1';
     const filename = $('#fFilename').value.trim() || 'datei.txt';
     const platform = $('#fPlatform').value.trim() || 'Windows';
     const desc = $('#fDesc').value.trim() || 'Beschreibung erscheint hier.';
@@ -182,7 +227,8 @@
           <div class="n-top"><span>${C.escHtml(title)}</span></div>
           <div class="n-top">
             <span class="yours acc">${C.escHtml(cat)}</span>
-            <span class="yours">v${C.escHtml(ver)}</span>
+            <span class="yours">${C.escHtml(C.formatVersion(ver))}</span>
+            ${lang ? `<span class="yours">${C.escHtml(lang)}</span>` : ''}
             ${badge ? `<span class="yours">${C.escHtml(badge)}</span>` : ''}
             ${$('#fVisibility').value === 'admin' ? '<span class="yours hidden-badge">Nur Admin</span>' : ''}
           </div>
@@ -227,7 +273,8 @@
               <div class="asr-title">
                 <span>${C.escHtml(s.title)}</span>
                 <span class="yours acc">${C.escHtml(cat)}</span>
-                <span class="yours">v${C.escHtml(s.version || '1.0.0')}</span>
+                <span class="yours">${C.escHtml(C.formatVersion(s.version || '1.0.0'))}</span>
+                ${s.language ? `<span class="yours">${C.escHtml(s.language)}</span>` : ''}
                 ${s.visibility === 'admin' ? '<span class="yours hidden-badge">Nur Admin</span>' : ''}
                 ${s.allowCodeView ? '<span class="yours">Code sichtbar</span>' : ''}
               </div>
@@ -241,6 +288,7 @@
               <button type="button" data-act="toggle-vis" data-id="${C.escHtml(s.id)}">${s.visibility === 'admin' ? 'Freigeben' : 'Verstecken'}</button>
               ${!s.isBinary ? `<button type="button" data-act="toggle-code" data-id="${C.escHtml(s.id)}">${s.allowCodeView ? 'Code aus' : 'Code an'}</button>` : ''}
               ${!s.isBinary ? `<button type="button" data-act="preview" data-id="${C.escHtml(s.id)}">Code</button>` : ''}
+              <button type="button" class="pinned-on" data-act="update" data-id="${C.escHtml(s.id)}">Update</button>
               <button type="button" data-act="edit" data-id="${C.escHtml(s.id)}">Bearbeiten</button>
               <button type="button" data-act="download" data-id="${C.escHtml(s.id)}">Download</button>
               <button type="button" class="del-btn" data-act="delete" data-id="${C.escHtml(s.id)}">Löschen</button>
@@ -327,41 +375,61 @@
     $('#saveScriptBtn').textContent = 'Lokal speichern';
     $('#cancelEditBtn').hidden = true;
     $('#uploadForm').reset();
-    $('#fVersion').value = '1.0.0';
+    $('#fVersionMode').value = 'vnum';
+    $('#fVersion').value = 'V1';
     $('#fPlatform').value = 'Windows';
     $('#fAllowCode').checked = false;
+    $('#fUpdateType').value = 'Release';
+    $('#fUpdateNotes').value = '';
+    $('#updateModeBadge').textContent = '';
     $('#codeFieldWrap').hidden = false;
     $('#dropTitle').textContent = 'Skript-Datei hier ablegen oder klicken';
     $('#dropMeta').textContent = '.bat, .vbs, .cpp, .cs, .kt, .ps1, .py, .exe, .apk, .zip, .md …';
     state.pendingFile = null;
     state.pendingShots = [];
+    populateRefScriptOptions('');
+    renderVersionPresets();
     renderShotPreviews();
     updateEditorStats();
     updateLivePreview();
   }
 
-  function loadIntoEditor(script) {
+  function loadIntoEditor(script, isUpdateMode = false) {
     switchTab('editor');
+    populateRefScriptOptions(script.id);
     $('#editScriptId').value = script.id;
-    $('#uploadFormHeading').textContent = `Bearbeiten: ${script.title}`;
-    $('#saveScriptBtn').textContent = 'Änderungen speichern';
+    $('#uploadFormHeading').textContent = isUpdateMode ? `Update: ${script.title}` : `Bearbeiten: ${script.title}`;
+    $('#saveScriptBtn').textContent = isUpdateMode ? 'Update speichern' : 'Änderungen speichern';
     $('#cancelEditBtn').hidden = false;
     $('#fTitle').value = script.title || '';
     $('#fBadge').value = script.badge || '';
     $('#fFilename').value = script.filename || '';
     $('#fCategory').value = script.category || 'other';
-    $('#fVersion').value = script.version || '1.0.0';
+
+    const curVer = script.version || '1.0.0';
+    const mode = detectVersionMode(curVer);
+    $('#fVersionMode').value = mode;
+    const nextVer = isUpdateMode ? C.bumpVersion(curVer, mode) : curVer;
+    $('#fVersion').value = nextVer;
+
+    $('#fLang').value = script.language || '';
     $('#fPlatform').value = script.platform || 'Windows';
+    $('#fRefScript').value = script.referenceScriptId || '';
+    $('#fRefUrl').value = script.referenceUrl || '';
     $('#fVisibility').value = script.visibility || 'public';
     $('#fPinned').checked = Boolean(script.pinned);
     $('#fAllowCode').checked = Boolean(script.allowCodeView);
     $('#fDesc').value = script.description || '';
     $('#fStop').value = script.stopCommand || '';
-    $('#fReleaseMsg').value = `Update ${script.title} v${script.version || '1.0.0'}`;
+    $('#fUpdateType').value = isUpdateMode ? 'Feature' : 'Release';
+    $('#fUpdateNotes').value = '';
+    $('#updateModeBadge').textContent = isUpdateMode ? `${C.formatVersion(curVer)} → ${C.formatVersion(nextVer)}` : '';
+    $('#fReleaseMsg').value = `${isUpdateMode ? 'Update' : 'Edit'} ${script.title} ${C.formatVersion(nextVer)}`;
 
     state.pendingShots = Array.isArray(script.screenshots)
       ? script.screenshots.map((x) => ({ ...x }))
       : [];
+    renderVersionPresets();
     renderShotPreviews();
 
     if (script.isBinary) {
@@ -386,6 +454,7 @@
     updateEditorStats();
     updateLivePreview();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (isUpdateMode) setTimeout(() => $('#fUpdateNotes').focus(), 200);
   }
 
   async function handlePickedScriptFile(file) {
@@ -401,12 +470,21 @@
     if (!$('#fTitle').value) $('#fTitle').value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
     if (!$('#fReleaseMsg').value) $('#fReleaseMsg').value = `Release: ${file.name}`;
 
-    if (ext === 'bat' || ext === 'cmd' || ext === 'vbs') $('#fCategory').value = 'batch';
-    else if (ext === 'cpp' || ext === 'h' || ext === 'cs' || ext === 'exe') $('#fCategory').value = 'cpp';
-    else if (ext === 'kt' || ext === 'apk' || ext === 'xml') {
+    if (ext === 'bat' || ext === 'cmd') { $('#fCategory').value = 'batch'; $('#fLang').value = 'Batch'; }
+    else if (ext === 'vbs') { $('#fCategory').value = 'batch'; $('#fLang').value = 'VBScript'; }
+    else if (ext === 'cpp' || ext === 'cc' || ext === 'c' || ext === 'h' || ext === 'hpp') { $('#fCategory').value = 'cpp'; $('#fLang').value = 'C++'; }
+    else if (ext === 'cs') { $('#fCategory').value = 'cpp'; $('#fLang').value = 'C#'; }
+    else if (ext === 'exe') { $('#fCategory').value = 'cpp'; }
+    else if (ext === 'kt' || ext === 'kts' || ext === 'apk' || ext === 'xml') {
       $('#fCategory').value = 'android';
+      $('#fLang').value = 'Kotlin';
       $('#fPlatform').value = 'Android';
     }
+    else if (ext === 'ps1') $('#fLang').value = 'PowerShell';
+    else if (ext === 'py') $('#fLang').value = 'Python';
+    else if (ext === 'js' || ext === 'ts') $('#fLang').value = 'JavaScript';
+    else if (ext === 'sh') $('#fLang').value = 'Bash';
+    else if (ext === 'md' || ext === 'txt') $('#fLang').value = 'Markdown';
 
     if (isText) {
       const text = await file.text();
@@ -491,20 +569,39 @@
     const now = new Date().toISOString();
     const editId = $('#editScriptId').value;
 
+    const existing = editId ? state.vault.scripts.find((s) => s.id === editId) : null;
+    const prevUpdates = Array.isArray(existing?.updates) ? existing.updates.map((x) => ({ ...x })) : [];
+    const updateNotes = $('#fUpdateNotes').value.trim();
+    const updateType = $('#fUpdateType').value || 'Release';
+    const ver = $('#fVersion').value.trim() || 'V1';
+
+    if (updateNotes) {
+      prevUpdates.unshift({
+        version: ver,
+        type: updateType,
+        notes: updateNotes,
+        date: now,
+      });
+    }
+
     const record = {
       id: editId || `scr-${Date.now()}`,
       title,
       badge: $('#fBadge').value.trim(),
       filename,
       category: $('#fCategory').value,
-      version: $('#fVersion').value.trim() || '1.0.0',
+      version: ver,
+      language: $('#fLang').value,
       platform: $('#fPlatform').value.trim() || 'Windows',
+      referenceScriptId: $('#fRefScript').value,
+      referenceUrl: $('#fRefUrl').value.trim(),
       visibility: $('#fVisibility').value,
       pinned: Boolean($('#fPinned').checked),
       allowCodeView: Boolean($('#fAllowCode').checked),
       description,
       stopCommand: $('#fStop').value.trim(),
       screenshots: state.pendingShots.map((x) => ({ ...x })),
+      updates: prevUpdates,
       isBinary,
       mimeType: state.pendingFile?.mimeType || 'text/plain',
       size: isBinary ? state.pendingFile.size : new TextEncoder().encode(content).length,
@@ -733,14 +830,32 @@
       switchTab('editor');
     });
 
-    ['fTitle', 'fBadge', 'fFilename', 'fCategory', 'fVersion', 'fPlatform', 'fVisibility', 'fPinned', 'fAllowCode', 'fDesc', 'fStop', 'fContent'].forEach((id) => {
+    ['fTitle', 'fBadge', 'fFilename', 'fCategory', 'fVersion', 'fLang', 'fPlatform', 'fRefScript', 'fRefUrl', 'fVisibility', 'fPinned', 'fAllowCode', 'fDesc', 'fStop', 'fContent'].forEach((id) => {
       const el = $(`#${id}`);
       if (!el) return;
       el.addEventListener('input', () => {
         if (id === 'fContent') updateEditorStats();
+        if (id === 'fVersion') renderVersionPresets();
         updateLivePreview();
       });
       el.addEventListener('change', updateLivePreview);
+    });
+
+    $('#fVersionMode').addEventListener('change', () => {
+      const mode = $('#fVersionMode').value;
+      const cur = $('#fVersion').value.trim();
+      if (mode === 'vnum' && !/^[vV]\d+$/.test(cur)) $('#fVersion').value = 'V1';
+      else if (mode === 'semver' && !/^\d+\.\d+(\.\d+)?$/.test(cur)) $('#fVersion').value = '1.0.0';
+      renderVersionPresets();
+      updateLivePreview();
+    });
+
+    $('#verPresets').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-ver]');
+      if (!btn) return;
+      $('#fVersion').value = btn.dataset.ver;
+      renderVersionPresets();
+      updateLivePreview();
     });
 
     $('#fContent').addEventListener('keydown', (e) => {
@@ -755,7 +870,9 @@
     });
 
     $('#bumpVersionBtn').addEventListener('click', () => {
-      $('#fVersion').value = C.bumpPatchVersion($('#fVersion').value.trim() || '1.0.0');
+      const mode = $('#fVersionMode').value;
+      $('#fVersion').value = C.bumpVersion($('#fVersion').value.trim() || (mode === 'vnum' ? 'V1' : '1.0.0'), mode);
+      renderVersionPresets();
       updateLivePreview();
     });
 
@@ -852,8 +969,10 @@
 
       if (act === 'download') {
         C.downloadScript(script);
+      } else if (act === 'update') {
+        loadIntoEditor(script, true);
       } else if (act === 'edit') {
-        loadIntoEditor(script);
+        loadIntoEditor(script, false);
       } else if (act === 'preview' && !script.isBinary) {
         state.previewScriptId = script.id;
         $('#pmTitle').textContent = script.title;
@@ -1088,6 +1207,8 @@
 
     loadGhSettings();
     applyDisplayFields();
+    populateRefScriptOptions('');
+    renderVersionPresets();
     renderAdminScripts();
     renderUsersTable();
     renderAuditLog();
@@ -1097,10 +1218,14 @@
     await renderVersionHistory();
 
     const params = new URLSearchParams(location.search);
+    const updateId = params.get('update');
     const editId = params.get('edit');
-    if (editId) {
+    if (updateId) {
+      const target = state.vault.scripts.find((s) => s.id === updateId);
+      if (target) loadIntoEditor(target, true);
+    } else if (editId) {
       const target = state.vault.scripts.find((s) => s.id === editId);
-      if (target) loadIntoEditor(target);
+      if (target) loadIntoEditor(target, false);
     } else if (params.get('tab')) {
       switchTab(params.get('tab'));
     }
