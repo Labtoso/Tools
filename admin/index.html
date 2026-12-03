@@ -1,27 +1,27 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="de" class="js">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Labtoso Tools â€” Admin</title>
+  <title>Labtoso Tools — Admin</title>
   <meta name="color-scheme" content="dark">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg?v=5">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Schibsted+Grotesk:wght@400..700&display=swap">
-  <link rel="stylesheet" href="../styles.css?v=13">
+  <link rel="stylesheet" href="../styles.css?v=14">
 </head>
 <body>
   <header class="bar solid full" id="bar">
     <div class="wrap">
-      <button class="ib sq" id="sideToggle" type="button" aria-label="MenÃ¼" style="display:none;">
+      <button class="ib sq" id="sideToggle" type="button" aria-label="Menü" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <line x1="4" y1="8" x2="20" y2="8"/>
           <line x1="4" y1="16" x2="20" y2="16"/>
         </svg>
       </button>
 
-      <a class="word" href="../" aria-label="ZurÃ¼ck zu Labtoso Tools">
+      <a class="word" href="../" aria-label="Zurück zu Labtoso Tools">
         <span class="disc" aria-hidden="true">
           <svg viewBox="0 0 32 32" fill="none">
             <circle cx="16" cy="16" r="14.25" stroke="currentColor" stroke-width="1.8"/>
@@ -33,7 +33,7 @@
       </a>
 
       <a class="ib" href="../">
-        <span>â† Website</span>
+        <span>← Website</span>
       </a>
 
       <button class="ib wp" id="navLogoutBtn" type="button">
@@ -94,7 +94,7 @@
       </div>
 
       <div class="side-foot">
-        <a class="btn sm" href="https://github.com/Labtoso/Tools/actions" target="_blank" rel="noopener">GitHub Actions â†—</a>
+        <a class="btn sm" href="https://github.com/Labtoso/Tools/actions" target="_blank" rel="noopener">GitHub Actions ↗</a>
         <a class="btn sm" href="../">Zur Website</a>
       </div>
     </aside>
@@ -119,11 +119,11 @@
       <div class="actions-box" id="actionsBox" hidden>
         <div>
           <b id="actionsTitle">Release auf GitHub gepusht</b>
-          <small id="actionsDetail">Workflow wird ausgefÃ¼hrtâ€¦</small>
+          <small id="actionsDetail">Workflow wird ausgeführt…</small>
         </div>
         <div class="dl-actions">
-          <button class="btn sm" type="button" id="refreshActionsBtn">Status prÃ¼fen</button>
-          <a class="btn sm accent-btn" id="actionsLink" href="https://github.com/Labtoso/Tools/actions" target="_blank" rel="noopener">Auf GitHub Actions ansehen â†’</a>
+          <button class="btn sm" type="button" id="refreshActionsBtn">Status prüfen</button>
+          <a class="btn sm accent-btn" id="actionsLink" href="https://github.com/Labtoso/Tools/actions" target="_blank" rel="noopener">Auf GitHub Actions ansehen →</a>
         </div>
       </div>
 
@@ -131,7 +131,7 @@
         <div class="admin-head">
           <div>
             <h1 id="uploadFormHeading">Skript hochladen</h1>
-            <p>Datei laden, Titel &amp; Beschreibung festlegen, Screenshots anhÃ¤ngen und verÃ¶ffentlichen.</p>
+            <p>Datei laden, Titel &amp; Beschreibung festlegen, Screenshots anhängen und veröffentlichen.</p>
           </div>
           <button class="btn sm" type="button" id="cancelEditBtn" hidden>Neues Skript</button>
         </div>
@@ -143,14 +143,14 @@
               <input type="hidden" id="isUpdateFlag" value="0">
 
               <div class="field" id="parentProjectWrap">
-                <label for="fParentProject">Projekt / Vorherige Version (fÃ¼r Updates auswÃ¤hlen)</label>
+                <label for="fParentProject">Projekt / Vorherige Version (für Updates auswählen)</label>
                 <select id="fParentProject">
                   <option value="">Neues Projekt erstellen</option>
                 </select>
               </div>
 
               <div class="field" id="editVersionWrap" hidden>
-                <label for="fEditVersionSelect">Version zum Bearbeiten auswÃ¤hlen</label>
+                <label for="fEditVersionSelect">Version zum Bearbeiten auswählen</label>
                 <select id="fEditVersionSelect">
                   <option value="latest">Aktuelle Version (Latest)</option>
                 </select>
@@ -159,7 +159,7 @@
               <div class="dropzone" id="dropzone" tabindex="0" role="button">
                 <input type="file" id="fileInput" hidden>
                 <b id="dropTitle">Skript-Datei hier ablegen oder klicken</b>
-                <span id="dropMeta">.bat, .vbs, .cpp, .cs, .kt, .ps1, .py, .exe, .apk, .zip, .md â€¦</span>
+                <span id="dropMeta">.bat, .vbs, .cpp, .cs, .kt, .ps1, .py, .exe, .apk, .zip, .md …</span>
               </div>
 
               <div class="form-2col">
@@ -194,7 +194,7 @@
                 <div class="field">
                   <label for="fVersionMode">Versions-Typ</label>
                   <select id="fVersionMode">
-                    <option value="vnum">V-Version (V1, V2, V3 â€¦)</option>
+                    <option value="vnum">V-Version (V1, V2, V3 …)</option>
                     <option value="semver">Standard (1.0.0)</option>
                     <option value="custom">Frei</option>
                   </select>
@@ -235,9 +235,9 @@
 
               <div class="form-2col">
                 <div class="field">
-                  <label for="fRefScript">Original-Referenz (Skript verknÃ¼pfen)</label>
+                  <label for="fRefScript">Original-Referenz (Skript verknüpfen)</label>
                   <select id="fRefScript">
-                    <option value="">Keine VerknÃ¼pfung</option>
+                    <option value="">Keine Verknüpfung</option>
                   </select>
                 </div>
                 <div class="field">
@@ -274,8 +274,8 @@
                 <div class="field">
                   <label for="fVisibility">Sichtbarkeit</label>
                   <select id="fVisibility">
-                    <option value="public">FÃ¼r User sichtbar</option>
-                    <option value="admin">Nur fÃ¼r Admin</option>
+                    <option value="public">Für User sichtbar</option>
+                    <option value="admin">Nur für Admin</option>
                   </select>
                 </div>
                 <div class="field">
@@ -287,7 +287,7 @@
                     </label>
                     <label class="check-row">
                       <input id="fAllowCode" type="checkbox">
-                      <span>Code-Ansicht fÃ¼r User erlauben</span>
+                      <span>Code-Ansicht für User erlauben</span>
                     </label>
                   </div>
                 </div>
@@ -300,44 +300,44 @@
                   <input type="file" id="descFileInput" accept=".txt,.md,text/plain,text/markdown" hidden>
                 </div>
                 <div class="fmt-bar" id="descFmtBar">
-                  <button type="button" data-fmt="h1" title="Ãœberschrift 1">H1</button>
-                  <button type="button" data-fmt="h2" title="Ãœberschrift 2">H2</button>
+                  <button type="button" data-fmt="h1" title="Überschrift 1">H1</button>
+                  <button type="button" data-fmt="h2" title="Überschrift 2">H2</button>
                   <span class="fmt-sep"></span>
                   <button type="button" data-fmt="bold" title="Fett"><b>B</b></button>
                   <button type="button" data-fmt="italic" title="Kursiv"><i>I</i></button>
                   <button type="button" data-fmt="underline" title="Unterstrichen"><u>U</u></button>
-                  <button type="button" data-fmt="link" title="Link einfÃ¼gen">Link</button>
-                  <button type="button" data-fmt="list" title="AufzÃ¤hlung mit -">â€¢ Liste</button>
+                  <button type="button" data-fmt="link" title="Link einfügen">Link</button>
+                  <button type="button" data-fmt="list" title="Aufzählung mit -">• Liste</button>
                   <span class="fmt-sep"></span>
-                  <button type="button" data-fmt="sym-arrow" title="Pfeil einfÃ¼gen">â†’</button>
-                  <button type="button" data-fmt="sym-check" title="Haken einfÃ¼gen">âœ“</button>
-                  <button type="button" data-fmt="sym-warn" title="Warnung einfÃ¼gen">âš </button>
+                  <button type="button" data-fmt="sym-arrow" title="Pfeil einfügen">→</button>
+                  <button type="button" data-fmt="sym-check" title="Haken einfügen">✓</button>
+                  <button type="button" data-fmt="sym-warn" title="Warnung einfügen">⚠</button>
                 </div>
-                <textarea class="fmt-area" id="fDesc" style="min-height:118px;" placeholder="Beschreibung schreiben oder .txt / .md hier hineinziehenâ€¦"></textarea>
+                <textarea class="fmt-area" id="fDesc" style="min-height:118px;" placeholder="Beschreibung schreiben oder .txt / .md hier hineinziehen…"></textarea>
                 <div id="descFileInfo" style="margin-top:6px;font-size:12.5px;color:var(--dim);" hidden></div>
               </div>
 
               <div class="field">
                 <div class="field-head">
-                  <label for="fBehavior">Verhalten / Behavior (optional Â· .txt oder .md)</label>
+                  <label for="fBehavior">Verhalten / Behavior (optional · .txt oder .md)</label>
                   <button type="button" class="field-upload-btn" id="behaviorUploadBtn">.txt / .md hochladen</button>
                   <input type="file" id="behaviorFileInput" accept=".txt,.md,text/plain,text/markdown" hidden>
                 </div>
                 <div class="fmt-bar" id="behaviorFmtBar">
-                  <button type="button" data-fmt="h1" title="Ãœberschrift 1">H1</button>
-                  <button type="button" data-fmt="h2" title="Ãœberschrift 2">H2</button>
+                  <button type="button" data-fmt="h1" title="Überschrift 1">H1</button>
+                  <button type="button" data-fmt="h2" title="Überschrift 2">H2</button>
                   <span class="fmt-sep"></span>
                   <button type="button" data-fmt="bold" title="Fett"><b>B</b></button>
                   <button type="button" data-fmt="italic" title="Kursiv"><i>I</i></button>
                   <button type="button" data-fmt="underline" title="Unterstrichen"><u>U</u></button>
-                  <button type="button" data-fmt="link" title="Link einfÃ¼gen">Link</button>
-                  <button type="button" data-fmt="list" title="AufzÃ¤hlung mit -">â€¢ Liste</button>
+                  <button type="button" data-fmt="link" title="Link einfügen">Link</button>
+                  <button type="button" data-fmt="list" title="Aufzählung mit -">• Liste</button>
                   <span class="fmt-sep"></span>
-                  <button type="button" data-fmt="sym-arrow" title="Pfeil einfÃ¼gen">â†’</button>
-                  <button type="button" data-fmt="sym-check" title="Haken einfÃ¼gen">âœ“</button>
-                  <button type="button" data-fmt="sym-warn" title="Warnung einfÃ¼gen">âš </button>
+                  <button type="button" data-fmt="sym-arrow" title="Pfeil einfügen">→</button>
+                  <button type="button" data-fmt="sym-check" title="Haken einfügen">✓</button>
+                  <button type="button" data-fmt="sym-warn" title="Warnung einfügen">⚠</button>
                 </div>
-                <textarea class="fmt-area" id="fBehavior" style="min-height:108px;" placeholder="Verhalten beschreiben (z. B. Ablauf, Effekte, Anforderungen) oder .txt / .md hineinziehenâ€¦"></textarea>
+                <textarea class="fmt-area" id="fBehavior" style="min-height:108px;" placeholder="Verhalten beschreiben (z. B. Ablauf, Effekte, Anforderungen) oder .txt / .md hineinziehen…"></textarea>
                 <div id="behaviorFileInfo" style="margin-top:6px;font-size:12.5px;color:var(--dim);" hidden></div>
               </div>
 
@@ -347,11 +347,11 @@
               </div>
 
               <div class="field">
-                <label>Screenshots (optional, fÃ¼r Detail-Ansicht &amp; Bild-Viewer)</label>
+                <label>Screenshots (optional, für Detail-Ansicht &amp; Bild-Viewer)</label>
                 <div class="dropzone" id="shotDropzone" tabindex="0" role="button" style="padding:18px;">
                   <input type="file" id="shotInput" accept="image/*" multiple hidden>
-                  <b>Screenshots hinzufÃ¼gen</b>
-                  <span>PNG, JPG, WebP â€“ werden in der Detail-Ansicht &amp; im Bild-Viewer angezeigt</span>
+                  <b>Screenshots hinzufügen</b>
+                  <span>PNG, JPG, WebP – werden in der Detail-Ansicht &amp; im Bild-Viewer angezeigt</span>
                 </div>
                 <div class="shot-strip" id="shotPreviewList"></div>
               </div>
@@ -360,19 +360,19 @@
                 <label for="fContent">Programmcode</label>
                 <div class="code-editor-box">
                   <div class="code-editor-bar">
-                    <span id="ceStats">0 Zeilen Â· 0 B</span>
+                    <span id="ceStats">0 Zeilen · 0 B</span>
                     <div class="ce-tools">
                       <button type="button" id="ceInsertTpl">Vorlage</button>
                       <button type="button" id="ceClear">Leeren</button>
                     </div>
                   </div>
-                  <textarea id="fContent" spellcheck="false" placeholder="Code eingeben oder oben eine Datei ladenâ€¦"></textarea>
+                  <textarea id="fContent" spellcheck="false" placeholder="Code eingeben oder oben eine Datei laden…"></textarea>
                 </div>
               </div>
 
               <div class="field">
                 <label for="fReleaseMsg">GitHub Actions / Release-Kommentar</label>
-                <input id="fReleaseMsg" type="text" placeholder="z. B. Release v1.2.0: Neues Tool hinzugefÃ¼gt">
+                <input id="fReleaseMsg" type="text" placeholder="z. B. Release v1.2.0: Neues Tool hinzugefügt">
               </div>
 
               <div class="admin-actions">
@@ -396,7 +396,7 @@
         <div class="admin-head">
           <div>
             <h1>Skripte verwalten</h1>
-            <p>Sortieren, anpinnen, Code-Freigabe steuern, bearbeiten oder lÃ¶schen.</p>
+            <p>Sortieren, anpinnen, Code-Freigabe steuern, bearbeiten oder löschen.</p>
           </div>
           <div class="dl-actions">
             <div class="search-box" style="width:260px;">
@@ -404,7 +404,7 @@
                 <circle cx="11" cy="11" r="8"/>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"/>
               </svg>
-              <input id="adminScriptSearch" type="search" placeholder="Skript suchenâ€¦">
+              <input id="adminScriptSearch" type="search" placeholder="Skript suchen…">
             </div>
             <button class="btn sm solid" type="button" id="newScriptShortcut">+ Neues Skript</button>
           </div>
@@ -431,8 +431,8 @@
             </svg>
           </div>
           <h2>Website-Editor ist deaktiviert</h2>
-          <p>Dieser Bereich wurde bewusst gesperrt und kann derzeit nicht geÃ¶ffnet oder bearbeitet werden.</p>
-          <button class="btn sm" type="button" id="backFromLockedBtn">ZurÃ¼ck zum Upload &amp; Editor</button>
+          <p>Dieser Bereich wurde bewusst gesperrt und kann derzeit nicht geöffnet oder bearbeitet werden.</p>
+          <button class="btn sm" type="button" id="backFromLockedBtn">Zurück zum Upload &amp; Editor</button>
         </div>
       </section>
 
@@ -440,13 +440,13 @@
         <div class="admin-head">
           <div>
             <h1>Accounts</h1>
-            <p>ZugÃ¤nge und PasswÃ¶rter verwalten.</p>
+            <p>Zugänge und Passwörter verwalten.</p>
           </div>
         </div>
 
         <div class="admin-grid even">
           <div class="admin-card">
-            <h3>Aktive ZugÃ¤nge</h3>
+            <h3>Aktive Zugänge</h3>
             <table class="user-table">
               <thead>
                 <tr>
@@ -458,7 +458,7 @@
               <tbody id="userTableBody"></tbody>
             </table>
 
-            <h3 style="margin-top:26px;">Passwort Ã¤ndern</h3>
+            <h3 style="margin-top:26px;">Passwort ändern</h3>
             <div class="form-2col">
               <div class="field">
                 <label for="pwTargetUser">Account</label>
@@ -479,7 +479,7 @@
 
           <div style="display:flex;flex-direction:column;gap:24px;">
             <div class="admin-card">
-              <h3>Account hinzufÃ¼gen</h3>
+              <h3>Account hinzufügen</h3>
               <form id="addUserForm">
                 <div class="form-2col">
                   <div class="field">
@@ -498,7 +498,7 @@
                   <label for="newUserPass">Passwort</label>
                   <input id="newUserPass" type="password" placeholder="Mind. 8 Zeichen" required>
                 </div>
-                <button class="btn sm solid" type="submit">HinzufÃ¼gen</button>
+                <button class="btn sm solid" type="submit">Hinzufügen</button>
                 <div class="form-ok" id="addUserOk" hidden></div>
                 <div class="form-err" id="addUserErr" hidden></div>
               </form>
@@ -516,15 +516,15 @@
         <div class="admin-head">
           <div>
             <h1>GitHub Actions &amp; Versionen</h1>
-            <p>Release-Kommentar festlegen, pushen und Workflow direkt auf GitHub prÃ¼fen.</p>
+            <p>Release-Kommentar festlegen, pushen und Workflow direkt auf GitHub prüfen.</p>
           </div>
-          <a class="btn sm" href="https://github.com/Labtoso/Tools/actions" target="_blank" rel="noopener">GitHub Actions Ã¶ffnen â†—</a>
+          <a class="btn sm" href="https://github.com/Labtoso/Tools/actions" target="_blank" rel="noopener">GitHub Actions öffnen ↗</a>
         </div>
 
         <div class="admin-grid even">
           <div class="admin-card">
             <h3>GitHub Release-Push</h3>
-            <p class="card-sub">WÃ¤hle den vorkonfigurierten verschlÃ¼sselten SchlÃ¼ssel oder hinterlege lokal einen eigenen.</p>
+            <p class="card-sub">Wähle den vorkonfigurierten verschlüsselten Schlüssel oder hinterlege lokal einen eigenen.</p>
             <div class="form-2col">
               <div class="field">
                 <label for="ghRepo">Repository</label>
@@ -543,7 +543,7 @@
               </select>
             </div>
             <div class="token-pill" id="ghPreconfInfo">
-              Vorkonfigurierter Token aktiv Â· verschlÃ¼sselt geladen
+              Vorkonfigurierter Token aktiv · verschlüsselt geladen
             </div>
             <div class="field" id="ghCustomWrap" hidden>
               <label for="ghToken">Eigener GitHub Fine-Grained Token (nur lokal gespeichert)</label>
@@ -572,7 +572,7 @@
 
           <div class="admin-card">
             <h3>Lokale Snapshots</h3>
-            <p class="card-sub">Jede Ã„nderung legt automatisch einen Wiederherstellungspunkt an.</p>
+            <p class="card-sub">Jede Änderung legt automatisch einen Wiederherstellungspunkt an.</p>
             <ul class="version-list" id="versionList"></ul>
           </div>
         </div>
@@ -584,7 +584,7 @@
   <aside class="panel" id="settingsPanel" aria-label="Einstellungen">
     <div class="panel-h">
       <h3>Einstellungen</h3>
-      <button class="x" id="closeSettings" type="button" aria-label="SchlieÃŸen">âœ•</button>
+      <button class="x" id="closeSettings" type="button" aria-label="Schließen">✕</button>
     </div>
 
     <div class="opt">
@@ -634,9 +634,9 @@
       <div class="modal-h">
         <div>
           <h3 id="pmTitle">Code</h3>
-          <small id="pmMeta">â€”</small>
+          <small id="pmMeta">—</small>
         </div>
-        <button class="x" id="closePreview" type="button" aria-label="SchlieÃŸen">âœ•</button>
+        <button class="x" id="closePreview" type="button" aria-label="Schließen">✕</button>
       </div>
       <div class="modal-body">
         <div class="term">
@@ -658,13 +658,13 @@
     <div class="lb-stage">
       <img id="lbImg" alt="">
     </div>
-    <button class="lb-x" id="lbClose" type="button" aria-label="SchlieÃŸen">âœ•</button>
-    <button class="lb-p" id="lbPrev" type="button" aria-label="Vorheriges Bild">â†</button>
-    <button class="lb-n" id="lbNext" type="button" aria-label="NÃ¤chstes Bild">â†’</button>
+    <button class="lb-x" id="lbClose" type="button" aria-label="Schließen">✕</button>
+    <button class="lb-p" id="lbPrev" type="button" aria-label="Vorheriges Bild">←</button>
+    <button class="lb-n" id="lbNext" type="button" aria-label="Nächstes Bild">→</button>
     <div class="lb-c" id="lbCounter">1 / 1</div>
   </div>
 
-  <script src="../core.js?v=13"></script>
-  <script src="admin.js?v=13"></script>
+  <script src="../core.js?v=14"></script>
+  <script src="admin.js?v=14"></script>
 </body>
 </html>
