@@ -201,6 +201,7 @@
 
   function logout() {
     C.clearSessionCookie();
+    C.clearAllSavedAccounts();
     state.session = null;
     state.rawVaultKey = null;
     state.vault = null;
@@ -578,6 +579,7 @@
     if (!saved) return false;
     try {
       await unlockVault(saved.session, saved.rawVaultKey);
+      C.upsertSavedAccount(saved.session, saved.rawVaultKey, saved.ghToken, true);
       return true;
     } catch {
       C.clearSessionCookie();
@@ -586,36 +588,21 @@
   }
 
   async function handleLogin(username, password, remember) {
-    const authDoc = await C.loadAuthDocument('');
-    const userEntry = authDoc.users.find(
-      (u) => u.username.toLowerCase() === username.trim().toLowerCase()
-    );
-    if (!userEntry) throw new Error('Ungültiger Benutzername oder Passwort.');
-
-    let rawVaultKey;
-    try {
-      rawVaultKey = await C.unwrapVaultKey(userEntry, password);
-    } catch {
-      throw new Error('Ungültiger Benutzername oder Passwort.');
-    }
-
-    let ghToken = '';
-    if (userEntry.role === 'admin' && userEntry.encGhToken) {
-      try {
-        ghToken = await C.decryptSecretWithPassword(userEntry.encGhToken, password);
-      } catch {
-        ghToken = '';
-      }
-    }
-
-    const session = {
-      username: userEntry.username,
-      role: userEntry.role,
-      displayName: userEntry.displayName || userEntry.username,
-    };
-
+    const { session, rawVaultKey, ghToken } = await C.authenticate('', username, password);
     await unlockVault(session, rawVaultKey);
     C.saveSessionCookie(session, rawVaultKey, remember, ghToken);
+  }
+
+  async function switchAccount(entry, remember) {
+    setPreviewOpen(false);
+    closeDetailView(true);
+    closeLightbox();
+    state.filterCat = 'all';
+    state.searchQuery = '';
+    $('#scriptSearch').value = '';
+    await unlockVault(entry.session, entry.rawVaultKey);
+    C.saveSessionCookie(entry.session, entry.rawVaultKey, remember, entry.ghToken || '');
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   async function init() {
@@ -681,6 +668,15 @@
 
     $('#navLogoutBtn').addEventListener('click', logout);
     $('#panelLogoutBtn').addEventListener('click', logout);
+
+    C.mountAccountSwitcher({
+      pillEl: $('#rolePill'),
+      getSession: () => state.session,
+      getRawVaultKey: () => state.rawVaultKey,
+      getBasePath: () => '',
+      onSwitch: switchAccount,
+      onLogout: logout,
+    });
 
     $('#catFilter').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-cat]');
