@@ -9,6 +9,7 @@
     authDoc: null,
     session: null,
     rawVaultKey: null,
+    preconfiguredGhToken: '',
     vault: null,
     localDirty: false,
     pendingFile: null,
@@ -66,7 +67,7 @@
   const TAB_TITLES = {
     editor: 'Upload',
     scripts: 'Skripte',
-    display: 'Display',
+    display: 'Website-Editor',
     users: 'Accounts',
     publish: 'Actions',
   };
@@ -119,15 +120,7 @@
   }
 
   function applyDisplayFields() {
-    const cfg = { ...C.DEFAULT_SITE_CONFIG, ...(state.vault?.siteConfig || {}) };
-    $('#dHero1').value = cfg.heroLine1;
-    $('#dHero2').value = cfg.heroLine2;
-    $('#dHeroAccent').value = cfg.heroAccent;
-    $('#dHeroLead').value = cfg.heroLead;
-    $('#dVaultTitle').value = cfg.vaultTitle;
-    $('#dVaultAccent').value = cfg.vaultAccent;
-    $('#dVaultSub').value = cfg.vaultSub;
-    $('#dAnnouncement').value = cfg.announcement || '';
+    return;
   }
 
   function renderShotPreviews() {
@@ -206,7 +199,8 @@
     const title = $('#fTitle').value.trim() || 'Titel';
     const badge = $('#fBadge').value.trim();
     const lang = $('#fLang').value;
-    const cat = C.CAT_LABELS[$('#fCategory').value] || 'Sonstige';
+    const catVal = $('#fCategory').value;
+    const cat = catVal && catVal !== 'none' ? (C.CAT_LABELS[catVal] || catVal) : '';
     const ver = $('#fVersion').value.trim() || 'V1';
     const filename = $('#fFilename').value.trim() || 'datei.txt';
     const platform = $('#fPlatform').value.trim() || 'Windows';
@@ -226,7 +220,7 @@
         <div class="n">
           <div class="n-top"><span>${C.escHtml(title)}</span></div>
           <div class="n-top">
-            <span class="yours acc">${C.escHtml(cat)}</span>
+            ${cat ? `<span class="yours acc">${C.escHtml(cat)}</span>` : ''}
             <span class="yours">${C.escHtml(C.formatVersion(ver))}</span>
             ${lang ? `<span class="yours">${C.escHtml(lang)}</span>` : ''}
             ${badge ? `<span class="yours">${C.escHtml(badge)}</span>` : ''}
@@ -264,7 +258,7 @@
 
     listEl.innerHTML = items
       .map((s) => {
-        const cat = C.CAT_LABELS[s.category] || s.category;
+        const cat = s.category && s.category !== 'none' ? (C.CAT_LABELS[s.category] || s.category) : '';
         const size = C.formatBytes(C.getScriptByteSize(s));
         const shotCount = Array.isArray(s.screenshots) ? s.screenshots.length : 0;
         return `
@@ -272,7 +266,7 @@
             <div>
               <div class="asr-title">
                 <span>${C.escHtml(s.title)}</span>
-                <span class="yours acc">${C.escHtml(cat)}</span>
+                ${cat ? `<span class="yours acc">${C.escHtml(cat)}</span>` : ''}
                 <span class="yours">${C.escHtml(C.formatVersion(s.version || '1.0.0'))}</span>
                 ${s.language ? `<span class="yours">${C.escHtml(s.language)}</span>` : ''}
                 ${s.visibility === 'admin' ? '<span class="yours hidden-badge">Nur Admin</span>' : ''}
@@ -634,13 +628,37 @@
     return customMsg || `Release: ${title} v${record.version}`;
   }
 
+  function syncGhTokenModeUi() {
+    const mode = $('#ghTokenMode').value;
+    const isCustom = mode === 'custom';
+    $('#ghCustomWrap').hidden = !isCustom;
+    const info = $('#ghPreconfInfo');
+    info.hidden = isCustom;
+    if (!isCustom) {
+      info.textContent = state.preconfiguredGhToken
+        ? 'Vorkonfigurierter Token aktiv · verschlüsselt geladen'
+        : 'Vorkonfigurierter Token nicht in dieser Session geladen – neu einloggen';
+    }
+  }
+
   function loadGhSettings() {
     const repo = localStorage.getItem('tools_gh_repo');
     const branch = localStorage.getItem('tools_gh_branch');
     const token = localStorage.getItem('tools_gh_token');
+    const mode = localStorage.getItem('tools_gh_mode') || 'preconfigured';
     if (repo) $('#ghRepo').value = repo;
     if (branch) $('#ghBranch').value = branch;
     if (token) $('#ghToken').value = token;
+    $('#ghTokenMode').value = mode === 'custom' ? 'custom' : 'preconfigured';
+    syncGhTokenModeUi();
+  }
+
+  function getActiveGhToken() {
+    const mode = $('#ghTokenMode')?.value || localStorage.getItem('tools_gh_mode') || 'preconfigured';
+    if (mode === 'preconfigured') {
+      return state.preconfiguredGhToken || '';
+    }
+    return $('#ghToken').value.trim() || localStorage.getItem('tools_gh_token') || '';
   }
 
   async function githubPutFile(repo, branch, token, path, contentStr, message) {
@@ -682,7 +700,7 @@
 
   async function checkLatestActionRun() {
     const repo = $('#ghRepo').value.trim() || 'Labtoso/Tools';
-    const token = $('#ghToken').value.trim() || localStorage.getItem('tools_gh_token') || '';
+    const token = getActiveGhToken();
     const headers = { Accept: 'application/vnd.github+json' };
     if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -705,7 +723,7 @@
   async function pushToGitHub(explicitMessage) {
     const repo = $('#ghRepo').value.trim() || 'Labtoso/Tools';
     const branch = $('#ghBranch').value.trim() || 'main';
-    const token = $('#ghToken').value.trim() || localStorage.getItem('tools_gh_token') || '';
+    const token = getActiveGhToken();
     const commitMsg = (explicitMessage || $('#ghCommitMsg').value.trim() || `Release v${state.vault.vaultVersion}`).trim();
     const ghOk = $('#ghOk');
     const ghErr = $('#ghErr');
@@ -714,7 +732,10 @@
 
     if (!token) {
       switchTab('publish');
-      ghErr.textContent = 'Bitte zuerst einen GitHub Fine-Grained Token (Contents: Write) hinterlegen.';
+      ghErr.textContent =
+        $('#ghTokenMode').value === 'preconfigured'
+          ? 'Bitte einmal ab- und wieder anmelden, damit der vorkonfigurierte Token entschlüsselt wird.'
+          : 'Bitte zuerst einen eigenen GitHub Token eintragen.';
       ghErr.hidden = false;
       return;
     }
@@ -785,6 +806,7 @@
 
       state.session = saved.session;
       state.rawVaultKey = saved.rawVaultKey;
+      state.preconfiguredGhToken = saved.ghToken || '';
       state.vault = vault;
       state.localDirty = localDirty;
       state.auditLog = (await C.idbGet(C.STORE_KV, 'audit_log')) || [];
@@ -1003,30 +1025,7 @@
       }
     });
 
-    $('#displayForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      state.vault.siteConfig = {
-        heroLine1: $('#dHero1').value.trim() || C.DEFAULT_SITE_CONFIG.heroLine1,
-        heroLine2: $('#dHero2').value.trim() || C.DEFAULT_SITE_CONFIG.heroLine2,
-        heroAccent: $('#dHeroAccent').value.trim() || C.DEFAULT_SITE_CONFIG.heroAccent,
-        heroLead: $('#dHeroLead').value.trim() || C.DEFAULT_SITE_CONFIG.heroLead,
-        vaultTitle: $('#dVaultTitle').value.trim() || C.DEFAULT_SITE_CONFIG.vaultTitle,
-        vaultAccent: $('#dVaultAccent').value.trim() || C.DEFAULT_SITE_CONFIG.vaultAccent,
-        vaultSub: $('#dVaultSub').value.trim() || C.DEFAULT_SITE_CONFIG.vaultSub,
-        announcement: $('#dAnnouncement').value.trim(),
-      };
-      await persistVault('Display aktualisiert');
-      $('#displayOk').textContent = 'Gespeichert.';
-      $('#displayOk').hidden = false;
-    });
-
-    $('#resetDisplayBtn').addEventListener('click', async () => {
-      state.vault.siteConfig = { ...C.DEFAULT_SITE_CONFIG };
-      applyDisplayFields();
-      await persistVault('Display zurückgesetzt');
-      $('#displayOk').textContent = 'Standard wiederhergestellt.';
-      $('#displayOk').hidden = false;
-    });
+    $('#backFromLockedBtn').addEventListener('click', () => switchTab('editor'));
 
     $('#userTableBody').addEventListener('click', async (e) => {
       const btn = e.target.closest('button[data-del-user]');
@@ -1096,6 +1095,9 @@
       const entry = state.authDoc.users.find((u) => u.username === target);
       if (!entry) return;
       Object.assign(entry, await C.wrapVaultKey(state.rawVaultKey, newPw));
+      if (entry.role === 'admin' && state.preconfiguredGhToken) {
+        entry.encGhToken = await C.encryptSecretWithPassword(state.preconfiguredGhToken, newPw);
+      }
       state.authDoc.updatedAt = new Date().toISOString();
       await C.idbPut(C.STORE_KV, state.authDoc, 'auth_override');
       await C.idbPut(C.STORE_KV, true, 'local_dirty');
@@ -1152,11 +1154,19 @@
       }
     });
 
+    $('#ghTokenMode').addEventListener('change', () => {
+      localStorage.setItem('tools_gh_mode', $('#ghTokenMode').value);
+      syncGhTokenModeUi();
+    });
+
     $('#saveGhBtn').addEventListener('click', () => {
       localStorage.setItem('tools_gh_repo', $('#ghRepo').value.trim() || 'Labtoso/Tools');
       localStorage.setItem('tools_gh_branch', $('#ghBranch').value.trim() || 'main');
-      localStorage.setItem('tools_gh_token', $('#ghToken').value.trim());
-      $('#ghOk').textContent = 'Token lokal gespeichert.';
+      localStorage.setItem('tools_gh_mode', $('#ghTokenMode').value);
+      if ($('#ghTokenMode').value === 'custom') {
+        localStorage.setItem('tools_gh_token', $('#ghToken').value.trim());
+      }
+      $('#ghOk').textContent = 'Einstellungen gespeichert.';
       $('#ghOk').hidden = false;
       $('#ghErr').hidden = true;
     });

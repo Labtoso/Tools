@@ -247,14 +247,15 @@
     if (!isAdmin && script.visibility === 'admin') return;
     state.detailScriptId = script.id;
 
-    const cat = C.CAT_LABELS[script.category] || script.category;
+    const hasCat = script.category && script.category !== 'none';
+    const cat = hasCat ? (C.CAT_LABELS[script.category] || script.category) : '';
     const size = C.formatBytes(C.getScriptByteSize(script));
-    $('#dmHeader').textContent = cat;
+    $('#dmHeader').textContent = cat || 'Details';
     $('#dmFile').textContent = `${script.filename} · ${size}`;
     $('#dmTitle').textContent = script.title;
     $('#dmDesc').textContent = script.description || '';
     $('#dmBadges').innerHTML = [
-      `<span class="yours acc">${C.escHtml(cat)}</span>`,
+      cat ? `<span class="yours acc">${C.escHtml(cat)}</span>` : '',
       `<span class="yours">${C.escHtml(C.formatVersion(script.version || '1.0.0'))}</span>`,
       script.language ? `<span class="yours">${C.escHtml(script.language)}</span>` : '',
       script.badge ? `<span class="yours">${C.escHtml(script.badge)}</span>` : '',
@@ -354,7 +355,9 @@
 
     container.innerHTML = list
       .map((s, idx) => {
-        const cat = C.CAT_LABELS[s.category] || s.category;
+        const hasCat = s.category && s.category !== 'none';
+        const cat = hasCat ? (C.CAT_LABELS[s.category] || s.category) : '';
+        const catTag = cat ? `<span class="yours acc">${C.escHtml(cat)}</span>` : '';
         const size = C.formatBytes(C.getScriptByteSize(s));
         const langTag = s.language ? `<span class="yours">${C.escHtml(s.language)}</span>` : '';
         const badge = s.badge ? `<span class="yours">${C.escHtml(s.badge)}</span>` : '';
@@ -385,7 +388,7 @@
             <div class="n dl-open" data-detail="${C.escHtml(s.id)}">
               <div class="n-top"><span class="n-title">${C.escHtml(s.title)}</span></div>
               <div class="n-top">
-                <span class="yours acc">${C.escHtml(cat)}</span>
+                ${catTag}
                 <span class="yours">${C.escHtml(C.formatVersion(s.version || '1.0.0'))}</span>
                 ${langTag}
                 ${badge}
@@ -457,6 +460,15 @@
       throw new Error('Ungültiger Benutzername oder Passwort.');
     }
 
+    let ghToken = '';
+    if (userEntry.role === 'admin' && userEntry.encGhToken) {
+      try {
+        ghToken = await C.decryptSecretWithPassword(userEntry.encGhToken, password);
+      } catch {
+        ghToken = '';
+      }
+    }
+
     const session = {
       username: userEntry.username,
       role: userEntry.role,
@@ -464,7 +476,7 @@
     };
 
     await unlockVault(session, rawVaultKey);
-    C.saveSessionCookie(session, rawVaultKey, remember);
+    C.saveSessionCookie(session, rawVaultKey, remember, ghToken);
   }
 
   async function init() {
