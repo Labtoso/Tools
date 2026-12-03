@@ -8,16 +8,17 @@ window.ToolsCore = (() => {
   const STORE_BLOBS = 'blobs';
   const SESSION_COOKIE = 'labtoso_tools_session';
   const SAVED_ACCOUNTS_KEY = 'labtoso_tools_accounts';
+  const LOCAL_AUTH_KEY = 'labtoso_tools_local_auth';
   const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
   const DEFAULT_SITE_CONFIG = {
     heroLine1: 'Labtoso Tools.',
-    heroLine2: 'Alle Dateien.',
-    heroAccent: 'Direkt verfügbar.',
-    heroLead: 'Tools und Skripte für Windows und Android an einem Ort.',
-    vaultTitle: 'Downloads.',
-    vaultAccent: 'Direkt bereit.',
-    vaultSub: 'Eintrag anklicken für Details & Screenshots oder direkt herunterladen.',
+    heroLine2: '',
+    heroAccent: '',
+    heroLead: 'Windows & Android',
+    vaultTitle: 'Downloads',
+    vaultAccent: '',
+    vaultSub: '',
     announcement: '',
   };
 
@@ -43,6 +44,24 @@ window.ToolsCore = (() => {
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return bytes;
+  }
+
+  function bytesToB64Url(bytes) {
+    return bytesToB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function b64UrlToBytes(b64u) {
+    let s = String(b64u || '').trim().replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return b64ToBytes(s);
+  }
+
+  function generateOneTimePassword() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const rnd = crypto.getRandomValues(new Uint8Array(12));
+    let raw = '';
+    for (let i = 0; i < 12; i++) raw += alphabet[rnd[i] % alphabet.length];
+    return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
   }
 
   function escHtml(str) {
@@ -733,11 +752,21 @@ window.ToolsCore = (() => {
 
   async function readAuthMeta(entry, rawVaultKey) {
     if (entry.username) {
-      return { username: entry.username, role: entry.role, displayName: entry.displayName || entry.username };
+      return {
+        username: entry.username,
+        role: entry.role,
+        displayName: entry.displayName || entry.username,
+        mustChangePassword: Boolean(entry.mustChangePassword),
+      };
     }
     const plain = await aesDecryptRaw(rawVaultKey, b64ToBytes(entry.meta));
     const meta = JSON.parse(new TextDecoder().decode(plain));
-    return { username: meta.username, role: meta.role, displayName: meta.displayName || meta.username };
+    return {
+      username: meta.username,
+      role: meta.role,
+      displayName: meta.displayName || meta.username,
+      mustChangePassword: Boolean(meta.mustChangePassword),
+    };
   }
 
   async function openAuthDoc(rawVaultKey, authWire) {
@@ -748,6 +777,7 @@ window.ToolsCore = (() => {
           username: meta.username,
           role: meta.role,
           displayName: meta.displayName,
+          mustChangePassword: Boolean(meta.mustChangePassword),
           salt: e.salt,
           iv: e.iv,
           iterations: e.iterations || 150000,
@@ -763,9 +793,13 @@ window.ToolsCore = (() => {
   async function sealAuthBytes(rawVaultKey, authDoc) {
     const users = await Promise.all(
       (authDoc?.users || []).map(async (u) => {
-        const metaBytes = new TextEncoder().encode(
-          JSON.stringify({ username: u.username, role: u.role, displayName: u.displayName || u.username })
-        );
+        const metaObj = {
+          username: u.username,
+          role: u.role,
+          displayName: u.displayName || u.username,
+        };
+        if (u.mustChangePassword) metaObj.mustChangePassword = true;
+        const metaBytes = new TextEncoder().encode(JSON.stringify(metaObj));
         const out = {
           id: await userLookupId(u.username),
           salt: u.salt,
@@ -785,6 +819,123 @@ window.ToolsCore = (() => {
     return gzipBytes(new TextEncoder().encode(JSON.stringify({ v: 2, users })));
   }
 
+  function getLocalAccounts() {
+    try {
+      const raw = localStorage.getItem(LOCAL_AUTH_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveLocalAccount(entry) {
+    try {
+      const list = getLocalAccounts().filter(
+        (u) => u.username && u.username.toLowerCase() !== entry.username.toLowerCase()
+      );
+      list.unshift(entry);
+      localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(list.slice(0, 12)));
+    } catch {
+      return;
+    }
+  }
+
+  async function createInviteToken(rawVaultKey, opts = {}) {
+    const role = opts.role === 'admin' ? 'admin' : 'user';
+    const preUser = String(opts.preUser || '').trim();
+    const hours = Number(opts.expiresHours) || 0;
+    const pin = String(opts.pin || '').trim();
+    const payload = {
+      v: 1,
+      r: role,
+      u: preUser,
+      e: hours > 0 ? Date.now() + hours * 3600000 : 0,
+      p: pin ? 1 : 0,
+    };
+    if (pin) {
+      payload.w = await wrapVaultKey(rawVaultKey, pin, 150000);
+    } else {
+      payload.k = bytesToB64(rawVaultKey);
+    }
+    return bytesToB64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  }
+
+  function parseInviteToken(tokenStr) {
+    let payload;
+    try {
+      payload = JSON.parse(new TextDecoder().decode(b64UrlToBytes(tokenStr)));
+    } catch {
+      throw new Error('Ungültiger Einladungs-Link.');
+    }
+    if (!payload || payload.v !== 1 || (!payload.k && !payload.w)) {
+      throw new Error('Ungültiger Einladungs-Link.');
+    }
+    if (payload.e && Date.now() > payload.e) {
+      throw new Error('Dieser Einladungs-Link ist abgelaufen.');
+    }
+    return {
+      role: payload.r === 'admin' ? 'admin' : 'user',
+      preUser: payload.u || '',
+      expiresAt: payload.e || 0,
+      needsPin: Boolean(payload.p),
+      payload,
+    };
+  }
+
+  async function redeemInviteToken(parsed, pin = '') {
+    if (parsed.needsPin) {
+      if (!pin) throw new Error('Bitte Einmal-Code eingeben.');
+      try {
+        return await unwrapVaultKey(parsed.payload.w, pin);
+      } catch {
+        throw new Error('Falscher Einmal-Code.');
+      }
+    }
+    return b64ToBytes(parsed.payload.k);
+  }
+
+  function createSyncCode({ username, role, displayName, wrapped }) {
+    const obj = {
+      v: 1,
+      u: username,
+      r: role === 'admin' ? 'admin' : 'user',
+      d: displayName || username,
+      s: wrapped.salt,
+      i: wrapped.iv,
+      n: wrapped.iterations || 150000,
+      k: wrapped.wrappedKey,
+    };
+    return `lbt-sync:${bytesToB64Url(new TextEncoder().encode(JSON.stringify(obj)))}`;
+  }
+
+  function parseSyncCode(codeStr) {
+    const trimmed = String(codeStr || '').trim();
+    if (!trimmed.startsWith('lbt-sync:')) {
+      throw new Error('Ungültiger Sync-Code (muss mit lbt-sync: beginnen).');
+    }
+    let obj;
+    try {
+      obj = JSON.parse(new TextDecoder().decode(b64UrlToBytes(trimmed.slice(9))));
+    } catch {
+      throw new Error('Sync-Code konnte nicht gelesen werden.');
+    }
+    if (!obj || obj.v !== 1 || !obj.u || !obj.s || !obj.i || !obj.k) {
+      throw new Error('Sync-Code ist unvollständig.');
+    }
+    return {
+      username: String(obj.u).trim(),
+      role: obj.r === 'admin' ? 'admin' : 'user',
+      displayName: String(obj.d || obj.u).trim(),
+      salt: obj.s,
+      iv: obj.i,
+      iterations: Number(obj.n) || 150000,
+      wrappedKey: obj.k,
+      mustChangePassword: false,
+    };
+  }
+
   async function loadAuthWire(basePath = '') {
     const localAuth = await idbGet(STORE_KV, 'auth_override');
     const localDirty = await idbGet(STORE_KV, 'local_dirty');
@@ -801,24 +952,47 @@ window.ToolsCore = (() => {
 
   async function authenticate(basePath, username, password) {
     const wire = await loadAuthWire(basePath);
-    const entry = await findAuthEntry(wire, username);
-    if (!entry) throw new Error('Ungültiger Benutzername oder Passwort.');
+    const remoteEntry = await findAuthEntry(wire, username);
+    const localEntry = getLocalAccounts().find(
+      (u) => u.username && u.username.toLowerCase() === String(username || '').trim().toLowerCase()
+    );
+
+    if (localEntry && (!remoteEntry || (localEntry.replacesSalt && remoteEntry.salt === localEntry.replacesSalt))) {
+      try {
+        const rawVaultKey = await unwrapVaultKey(localEntry, password);
+        return {
+          session: {
+            username: localEntry.username,
+            role: localEntry.role,
+            displayName: localEntry.displayName || localEntry.username,
+            mustChangePassword: false,
+          },
+          rawVaultKey,
+          ghToken: '',
+          authSalt: localEntry.salt,
+        };
+      } catch {
+        throw new Error('Ungültiger Benutzername oder Passwort.');
+      }
+    }
+
+    if (!remoteEntry) throw new Error('Ungültiger Benutzername oder Passwort.');
     let rawVaultKey;
     try {
-      rawVaultKey = await unwrapVaultKey(entry, password);
+      rawVaultKey = await unwrapVaultKey(remoteEntry, password);
     } catch {
       throw new Error('Ungültiger Benutzername oder Passwort.');
     }
-    const meta = await readAuthMeta(entry, rawVaultKey);
+    const meta = await readAuthMeta(remoteEntry, rawVaultKey);
     let ghToken = '';
-    if (meta.role === 'admin' && entry.encGhToken) {
+    if (meta.role === 'admin' && remoteEntry.encGhToken) {
       try {
-        ghToken = await decryptSecretWithPassword(entry.encGhToken, password);
+        ghToken = await decryptSecretWithPassword(remoteEntry.encGhToken, password);
       } catch {
         ghToken = '';
       }
     }
-    return { session: meta, rawVaultKey, ghToken };
+    return { session: meta, rawVaultKey, ghToken, authSalt: remoteEntry.salt };
   }
 
   async function encryptVaultDoc(rawVaultKey, vaultObj) {
@@ -1541,6 +1715,16 @@ window.ToolsCore = (() => {
     CAT_LABELS,
     bytesToB64,
     b64ToBytes,
+    bytesToB64Url,
+    b64UrlToBytes,
+    generateOneTimePassword,
+    getLocalAccounts,
+    saveLocalAccount,
+    createInviteToken,
+    parseInviteToken,
+    redeemInviteToken,
+    createSyncCode,
+    parseSyncCode,
     escHtml,
     stripMarkdown,
     renderMarkdown,
