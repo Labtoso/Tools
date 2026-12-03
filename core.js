@@ -7,6 +7,7 @@ window.ToolsCore = (() => {
   const STORE_VERSIONS = 'versions';
   const STORE_BLOBS = 'blobs';
   const SESSION_COOKIE = 'labtoso_tools_session';
+  const SAVED_ACCOUNTS_KEY = 'labtoso_tools_accounts';
   const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
   const DEFAULT_SITE_CONFIG = {
@@ -432,7 +433,7 @@ window.ToolsCore = (() => {
     return new TextEncoder().encode(script.content || '').length;
   }
 
-  function saveSessionCookie(session, rawVaultKey, remember = true, ghToken = '') {
+  function encodeSessionEntry(session, rawVaultKey, ghToken = '') {
     const payload = {
       username: session.username,
       role: session.role,
@@ -442,7 +443,92 @@ window.ToolsCore = (() => {
     if (session.role === 'admin' && ghToken) {
       payload.gt = bytesToB64(new TextEncoder().encode(ghToken));
     }
-    const rawB64 = bytesToB64(new TextEncoder().encode(JSON.stringify(payload)));
+    return bytesToB64(new TextEncoder().encode(JSON.stringify(payload)));
+  }
+
+  function readSavedAccountRawList() {
+    const out = [];
+    const seen = new Set();
+    for (const store of [sessionStorage, localStorage]) {
+      try {
+        const raw = store.getItem(SAVED_ACCOUNTS_KEY);
+        if (!raw) continue;
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) continue;
+        for (const item of arr) {
+          const parsed = decodeSessionB64(item);
+          if (!parsed) continue;
+          const key = parsed.session.username.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ key, b64: item, parsed });
+        }
+      } catch {
+        continue;
+      }
+    }
+    return out;
+  }
+
+  function listSavedAccounts() {
+    return readSavedAccountRawList().map((x) => x.parsed);
+  }
+
+  function upsertSavedAccount(session, rawVaultKey, ghToken = '', persist = true) {
+    try {
+      const b64 = encodeSessionEntry(session, rawVaultKey, ghToken);
+      const targetKey = session.username.toLowerCase();
+      const writeStore = (store) => {
+        let arr = [];
+        try {
+          const prev = JSON.parse(store.getItem(SAVED_ACCOUNTS_KEY) || '[]');
+          if (Array.isArray(prev)) arr = prev;
+        } catch {
+          arr = [];
+        }
+        const filtered = arr.filter((item) => {
+          const p = decodeSessionB64(item);
+          return p && p.session.username.toLowerCase() !== targetKey;
+        });
+        filtered.unshift(b64);
+        store.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(filtered.slice(0, 8)));
+      };
+      writeStore(sessionStorage);
+      if (persist) writeStore(localStorage);
+    } catch {
+      return;
+    }
+  }
+
+  function removeSavedAccount(username) {
+    const targetKey = String(username || '').toLowerCase();
+    for (const store of [sessionStorage, localStorage]) {
+      try {
+        const prev = JSON.parse(store.getItem(SAVED_ACCOUNTS_KEY) || '[]');
+        if (!Array.isArray(prev)) continue;
+        const next = prev.filter((item) => {
+          const p = decodeSessionB64(item);
+          return p && p.session.username.toLowerCase() !== targetKey;
+        });
+        store.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(next));
+      } catch {
+        continue;
+      }
+    }
+  }
+
+  function clearAllSavedAccounts() {
+    for (const store of [sessionStorage, localStorage]) {
+      try {
+        store.removeItem(SAVED_ACCOUNTS_KEY);
+      } catch {
+        continue;
+      }
+    }
+  }
+
+  function saveSessionCookie(session, rawVaultKey, remember = true, ghToken = '') {
+    const rawB64 = encodeSessionEntry(session, rawVaultKey, ghToken);
     const encoded = encodeURIComponent(rawB64);
     const secure = location.protocol === 'https:' ? '; Secure' : '';
     const age = remember ? `; max-age=${SESSION_MAX_AGE}` : '';
@@ -454,6 +540,7 @@ window.ToolsCore = (() => {
     } catch {
       return;
     }
+    upsertSavedAccount(session, rawVaultKey, ghToken, remember);
   }
 
   function decodeSessionB64(rawB64) {
@@ -565,11 +652,173 @@ window.ToolsCore = (() => {
   }
 
   async function decryptVaultDoc(rawVaultKey, encDoc) {
+    if (encDoc && encDoc.bin) {
+      const buf = encDoc.bin instanceof Uint8Array ? encDoc.bin : new Uint8Array(encDoc.bin);
+      if (buf.length < 30 || buf[0] !== 2) throw new Error('Ungültiger Vault.');
+      const plainGz = await aesDecryptRaw(rawVaultKey, buf.subarray(1));
+      return JSON.parse(new TextDecoder().decode(await gunzipBytes(plainGz)));
+    }
     const iv = b64ToBytes(encDoc.iv);
     const ct = b64ToBytes(encDoc.ciphertext);
     const key = await crypto.subtle.importKey('raw', rawVaultKey, { name: 'AES-GCM' }, false, ['decrypt']);
     const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
     return JSON.parse(new TextDecoder().decode(plainBuf));
+  }
+
+  function toHex(bytes) {
+    return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function gzipBytes(bytes) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  async function gunzipBytes(bytes) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  async function aesEncryptRaw(rawKey, bytes) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['encrypt']);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes));
+    const out = new Uint8Array(12 + ct.length);
+    out.set(iv, 0);
+    out.set(ct, 12);
+    return out;
+  }
+
+  async function aesDecryptRaw(rawKey, buf) {
+    const key = await crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['decrypt']);
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.subarray(0, 12) }, key, buf.subarray(12)));
+  }
+
+  async function sealVaultBytes(rawVaultKey, vaultObj) {
+    const gz = await gzipBytes(new TextEncoder().encode(JSON.stringify(vaultObj)));
+    const enc = await aesEncryptRaw(rawVaultKey, gz);
+    const out = new Uint8Array(1 + enc.length);
+    out[0] = 2;
+    out.set(enc, 1);
+    return out;
+  }
+
+  const UID_SALT = new TextEncoder().encode('labtoso-tools-uid-v1');
+
+  async function userLookupId(username) {
+    const base = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(String(username || '').trim().toLowerCase()),
+      'PBKDF2',
+      false,
+      ['deriveBits']
+    );
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt: UID_SALT, iterations: 200000, hash: 'SHA-256' },
+      base,
+      256
+    );
+    return toHex(new Uint8Array(bits));
+  }
+
+  async function findAuthEntry(authWire, username) {
+    const users = Array.isArray(authWire?.users) ? authWire.users : [];
+    const lower = String(username || '').trim().toLowerCase();
+    const legacy = users.find((u) => u.username && u.username.toLowerCase() === lower);
+    if (legacy) return legacy;
+    if (!users.some((u) => u.id)) return null;
+    const id = await userLookupId(lower);
+    return users.find((u) => u.id === id) || null;
+  }
+
+  async function readAuthMeta(entry, rawVaultKey) {
+    if (entry.username) {
+      return { username: entry.username, role: entry.role, displayName: entry.displayName || entry.username };
+    }
+    const plain = await aesDecryptRaw(rawVaultKey, b64ToBytes(entry.meta));
+    const meta = JSON.parse(new TextDecoder().decode(plain));
+    return { username: meta.username, role: meta.role, displayName: meta.displayName || meta.username };
+  }
+
+  async function openAuthDoc(rawVaultKey, authWire) {
+    const users = await Promise.all(
+      (authWire?.users || []).map(async (e) => {
+        const meta = await readAuthMeta(e, rawVaultKey);
+        const out = {
+          username: meta.username,
+          role: meta.role,
+          displayName: meta.displayName,
+          salt: e.salt,
+          iv: e.iv,
+          iterations: e.iterations || 150000,
+          wrappedKey: e.wrappedKey,
+        };
+        if (e.encGhToken) out.encGhToken = e.encGhToken;
+        return out;
+      })
+    );
+    return { users, updatedAt: authWire?.updatedAt || new Date().toISOString() };
+  }
+
+  async function sealAuthBytes(rawVaultKey, authDoc) {
+    const users = await Promise.all(
+      (authDoc?.users || []).map(async (u) => {
+        const metaBytes = new TextEncoder().encode(
+          JSON.stringify({ username: u.username, role: u.role, displayName: u.displayName || u.username })
+        );
+        const out = {
+          id: await userLookupId(u.username),
+          salt: u.salt,
+          iv: u.iv,
+          iterations: u.iterations || 150000,
+          wrappedKey: u.wrappedKey,
+          meta: bytesToB64(await aesEncryptRaw(rawVaultKey, metaBytes)),
+        };
+        if (u.encGhToken) out.encGhToken = u.encGhToken;
+        return out;
+      })
+    );
+    for (let i = users.length - 1; i > 0; i--) {
+      const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+      [users[i], users[j]] = [users[j], users[i]];
+    }
+    return gzipBytes(new TextEncoder().encode(JSON.stringify({ v: 2, users })));
+  }
+
+  async function loadAuthWire(basePath = '') {
+    const localAuth = await idbGet(STORE_KV, 'auth_override');
+    const localDirty = await idbGet(STORE_KV, 'local_dirty');
+    if (localAuth && localDirty && Array.isArray(localAuth.users)) return localAuth;
+    const res = await fetch(`${basePath}data/a.lbt?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      return JSON.parse(new TextDecoder().decode(await gunzipBytes(bytes)));
+    }
+    const legacy = await fetch(`${basePath}data/auth.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!legacy.ok) throw new Error('Auth-Daten konnten nicht geladen werden.');
+    return legacy.json();
+  }
+
+  async function authenticate(basePath, username, password) {
+    const wire = await loadAuthWire(basePath);
+    const entry = await findAuthEntry(wire, username);
+    if (!entry) throw new Error('Ungültiger Benutzername oder Passwort.');
+    let rawVaultKey;
+    try {
+      rawVaultKey = await unwrapVaultKey(entry, password);
+    } catch {
+      throw new Error('Ungültiger Benutzername oder Passwort.');
+    }
+    const meta = await readAuthMeta(entry, rawVaultKey);
+    let ghToken = '';
+    if (meta.role === 'admin' && entry.encGhToken) {
+      try {
+        ghToken = await decryptSecretWithPassword(entry.encGhToken, password);
+      } catch {
+        ghToken = '';
+      }
+    }
+    return { session: meta, rawVaultKey, ghToken };
   }
 
   async function encryptVaultDoc(rawVaultKey, vaultObj) {
@@ -680,14 +929,7 @@ window.ToolsCore = (() => {
   }
 
   async function loadAuthDocument(basePath = '') {
-    const localAuth = await idbGet(STORE_KV, 'auth_override');
-    const localDirty = await idbGet(STORE_KV, 'local_dirty');
-    if (localAuth && localDirty && Array.isArray(localAuth.users)) {
-      return localAuth;
-    }
-    const res = await fetch(`${basePath}data/auth.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) throw new Error('Auth-Daten konnten nicht geladen werden.');
-    return res.json();
+    return loadAuthWire(basePath);
   }
 
   async function loadEncryptedVaultDocument(basePath = '') {
@@ -695,6 +937,10 @@ window.ToolsCore = (() => {
     const localDirty = await idbGet(STORE_KV, 'local_dirty');
     if (localVaultEnc && localDirty) {
       return { encDoc: localVaultEnc, localDirty: true };
+    }
+    const resBin = await fetch(`${basePath}data/v.lbt?t=${Date.now()}`, { cache: 'no-store' });
+    if (resBin.ok) {
+      return { encDoc: { bin: new Uint8Array(await resBin.arrayBuffer()) }, localDirty: false };
     }
     const res = await fetch(`${basePath}data/vault.enc.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error('Vault konnte nicht geladen werden.');
@@ -1009,6 +1255,284 @@ window.ToolsCore = (() => {
     };
   }
 
+  function mountAccountSwitcher({ pillEl, getSession, getRawVaultKey, getBasePath, onSwitch, onLogout }) {
+    if (!pillEl || pillEl.dataset.switcherMounted === '1') return { refresh: () => {} };
+    pillEl.dataset.switcherMounted = '1';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'acct-wrap';
+    pillEl.parentNode.insertBefore(wrap, pillEl);
+    wrap.appendChild(pillEl);
+
+    pillEl.classList.add('acct-trigger');
+    pillEl.setAttribute('role', 'button');
+    pillEl.setAttribute('tabindex', '0');
+    pillEl.setAttribute('aria-haspopup', 'menu');
+    pillEl.setAttribute('aria-expanded', 'false');
+
+    const chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chev.setAttribute('viewBox', '0 0 24 24');
+    chev.setAttribute('width', '14');
+    chev.setAttribute('height', '14');
+    chev.setAttribute('fill', 'none');
+    chev.setAttribute('stroke', 'currentColor');
+    chev.setAttribute('stroke-width', '2');
+    chev.setAttribute('stroke-linecap', 'round');
+    chev.setAttribute('stroke-linejoin', 'round');
+    chev.classList.add('acct-chev');
+    chev.innerHTML = '<polyline points="6 9 12 15 18 9"/>';
+    pillEl.appendChild(chev);
+
+    const menu = document.createElement('div');
+    menu.className = 'acct-menu';
+    menu.setAttribute('role', 'menu');
+    menu.hidden = true;
+    wrap.appendChild(menu);
+
+    let modal = document.getElementById('acctSwitchModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.className = 'modal';
+      modal.id = 'acctSwitchModal';
+      modal.setAttribute('aria-hidden', 'true');
+      modal.innerHTML = `
+        <div class="modal-box" role="dialog" aria-modal="true" style="width:min(430px,100%);">
+          <div class="modal-h">
+            <div>
+              <h3>Account wechseln</h3>
+              <small>Mit einem anderen Zugang anmelden</small>
+            </div>
+            <button class="x" type="button" data-acct-close aria-label="Schließen">✕</button>
+          </div>
+          <form class="modal-body" id="acctSwitchForm" autocomplete="off">
+            <div class="field">
+              <label for="acctSwitchUser">Benutzername</label>
+              <input id="acctSwitchUser" type="text" placeholder="Benutzername" required autocomplete="username">
+            </div>
+            <div class="field">
+              <label for="acctSwitchPass">Passwort</label>
+              <input id="acctSwitchPass" type="password" placeholder="••••••••••••" required autocomplete="current-password">
+            </div>
+            <label class="check-row" style="margin:2px 0 12px;">
+              <input id="acctSwitchRemember" type="checkbox" checked>
+              <span>Im Account-Switcher speichern</span>
+            </label>
+            <div class="form-err" id="acctSwitchErr" hidden></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+              <button type="button" class="btn sm" data-acct-close>Abbrechen</button>
+              <button type="submit" class="btn sm solid" id="acctSwitchSubmit">Wechseln</button>
+            </div>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    function setModalOpen(open) {
+      modal.classList.toggle('open', open);
+      modal.setAttribute('aria-hidden', open ? 'false' : 'true');
+      document.body.classList.toggle('modal-open', open);
+      if (open) {
+        const err = modal.querySelector('#acctSwitchErr');
+        if (err) err.hidden = true;
+        const u = modal.querySelector('#acctSwitchUser');
+        const p = modal.querySelector('#acctSwitchPass');
+        if (u) u.value = '';
+        if (p) p.value = '';
+        setTimeout(() => u?.focus(), 40);
+      }
+    }
+
+    function closeMenu() {
+      menu.hidden = true;
+      wrap.classList.remove('open');
+      pillEl.setAttribute('aria-expanded', 'false');
+    }
+
+    function renderMenu() {
+      const cur = getSession();
+      if (!cur) {
+        closeMenu();
+        return;
+      }
+      const curKey = cur.username.toLowerCase();
+      const saved = listSavedAccounts();
+      const others = saved.filter((s) => s.session.username.toLowerCase() !== curKey);
+      const hasUserSaved = saved.some((s) => s.session.role !== 'admin');
+
+      const curInit = escHtml((cur.username || '?').slice(0, 1).toUpperCase());
+      const curRole = cur.role === 'admin' ? '<span class="yours acc">Admin</span>' : '<span class="yours">User</span>';
+
+      const othersHtml = others
+        .map((entry) => {
+          const u = entry.session;
+          const init = escHtml((u.username || '?').slice(0, 1).toUpperCase());
+          const badge = u.role === 'admin' ? '<span class="yours acc">Admin</span>' : '<span class="yours">User</span>';
+          return `
+            <div class="acct-row">
+              <button type="button" class="acct-item" data-acct-switch="${escHtml(u.username)}">
+                <span class="acct-avatar">${init}</span>
+                <span class="acct-name">${escHtml(u.username)}</span>
+                ${badge}
+              </button>
+              <button type="button" class="acct-rm" data-acct-rm="${escHtml(u.username)}" title="Aus Switcher entfernen" aria-label="Entfernen">✕</button>
+            </div>
+          `;
+        })
+        .join('');
+
+      const quickUserHtml =
+        cur.role === 'admin' && !hasUserSaved
+          ? `
+            <button type="button" class="acct-act" data-acct-preview-user>
+              <span>Als User ansehen</span>
+              <span class="yours">Vorschau</span>
+            </button>
+          `
+          : '';
+
+      menu.innerHTML = `
+        <div class="acct-head">
+          <span class="acct-avatar on">${curInit}</span>
+          <div class="acct-head-info">
+            <b>${escHtml(cur.username)}</b>
+            <span>Aktiv</span>
+          </div>
+          ${curRole}
+        </div>
+        ${othersHtml ? `<div class="acct-sep"></div><div class="acct-list">${othersHtml}</div>` : ''}
+        <div class="acct-sep"></div>
+        ${quickUserHtml}
+        <button type="button" class="acct-act" data-acct-add>
+          <span>+ Account wechseln / hinzufügen</span>
+        </button>
+        <button type="button" class="acct-act danger" data-acct-logout>
+          <span>Abmelden</span>
+        </button>
+      `;
+    }
+
+    function openMenu() {
+      if (!getSession()) return;
+      renderMenu();
+      menu.hidden = false;
+      wrap.classList.add('open');
+      pillEl.setAttribute('aria-expanded', 'true');
+    }
+
+    pillEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (wrap.classList.contains('open')) closeMenu();
+      else openMenu();
+    });
+
+    pillEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (wrap.classList.contains('open')) closeMenu();
+        else openMenu();
+      } else if (e.key === 'Escape') {
+        closeMenu();
+      }
+    });
+
+    menu.addEventListener('click', async (e) => {
+      const rmBtn = e.target.closest('button[data-acct-rm]');
+      if (rmBtn) {
+        e.stopPropagation();
+        removeSavedAccount(rmBtn.dataset.acctRm);
+        renderMenu();
+        return;
+      }
+
+      const swBtn = e.target.closest('button[data-acct-switch]');
+      if (swBtn) {
+        const target = listSavedAccounts().find(
+          (x) => x.session.username.toLowerCase() === swBtn.dataset.acctSwitch.toLowerCase()
+        );
+        closeMenu();
+        if (target) await onSwitch(target, true);
+        return;
+      }
+
+      if (e.target.closest('button[data-acct-preview-user]')) {
+        const cur = getSession();
+        const vk = getRawVaultKey ? getRawVaultKey() : null;
+        if (cur && cur.role === 'admin' && vk) {
+          closeMenu();
+          const previewEntry = {
+            session: { username: 'User', role: 'user', displayName: 'User' },
+            rawVaultKey: vk,
+            ghToken: '',
+          };
+          await onSwitch(previewEntry, false);
+        }
+        return;
+      }
+
+      if (e.target.closest('button[data-acct-add]')) {
+        closeMenu();
+        setModalOpen(true);
+        return;
+      }
+
+      if (e.target.closest('button[data-acct-logout]')) {
+        closeMenu();
+        clearAllSavedAccounts();
+        onLogout();
+      }
+    });
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal || e.target.closest('[data-acct-close]')) {
+        setModalOpen(false);
+      }
+    });
+
+    modal.querySelector('#acctSwitchForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = modal.querySelector('#acctSwitchErr');
+      const submitBtn = modal.querySelector('#acctSwitchSubmit');
+      const uname = modal.querySelector('#acctSwitchUser').value.trim();
+      const pass = modal.querySelector('#acctSwitchPass').value;
+      const remember = modal.querySelector('#acctSwitchRemember').checked;
+      errEl.hidden = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = '…';
+
+      try {
+        const basePath = getBasePath ? getBasePath() : '';
+        const entry = await authenticate(basePath, uname, pass);
+        setModalOpen(false);
+        await onSwitch(entry, remember);
+      } catch (err) {
+        errEl.textContent = err.message || 'Wechsel fehlgeschlagen.';
+        errEl.hidden = false;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Wechseln';
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!wrap.contains(e.target)) closeMenu();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeMenu();
+        if (modal.classList.contains('open')) setModalOpen(false);
+      }
+    });
+
+    return {
+      refresh() {
+        wrap.hidden = pillEl.hidden;
+        if (!getSession()) closeMenu();
+      },
+    };
+  }
+
   return {
     STORE_KV,
     STORE_VERSIONS,
@@ -1030,15 +1554,25 @@ window.ToolsCore = (() => {
     bumpVersion,
     bumpPatchVersion,
     getScriptByteSize,
+    listSavedAccounts,
+    upsertSavedAccount,
+    removeSavedAccount,
+    clearAllSavedAccounts,
     saveSessionCookie,
     readSessionCookie,
     clearSessionCookie,
+    mountAccountSwitcher,
     unwrapVaultKey,
     wrapVaultKey,
     encryptSecretWithPassword,
     decryptSecretWithPassword,
     decryptVaultDoc,
     encryptVaultDoc,
+    sealVaultBytes,
+    sealAuthBytes,
+    openAuthDoc,
+    loadAuthWire,
+    authenticate,
     encryptBinaryBlob,
     decryptBinaryBlob,
     idbGet,

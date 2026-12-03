@@ -1008,6 +1008,36 @@
     return putRes.json();
   }
 
+  async function githubDeleteFile(repo, branch, token, path, message) {
+    const apiBase = `https://api.github.com/repos/${repo}/contents/${path}`;
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}`, { headers });
+    if (getRes.status === 404) return false;
+    if (!getRes.ok) throw new Error(`GitHub GET ${path} (${getRes.status})`);
+    const { sha } = await getRes.json();
+    const delRes = await fetch(apiBase, {
+      method: 'DELETE',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, sha, branch }),
+    });
+    if (!delRes.ok && delRes.status !== 404) {
+      const errJson = await delRes.json().catch(() => ({}));
+      throw new Error(errJson.message || `GitHub DELETE ${path} (${delRes.status})`);
+    }
+    return true;
+  }
+
+  function opaqueCommitMessage() {
+    const rnd = Array.from(crypto.getRandomValues(new Uint8Array(4)))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    return `sync ${rnd}`;
+  }
+
   async function checkLatestActionRun() {
     const repo = $('#ghRepo').value.trim() || 'Labtoso/Tools';
     const token = getActiveGhToken();
@@ -1051,6 +1081,7 @@
     }
 
     try {
+      const opaqueMsg = opaqueCommitMessage();
       const pendingBlobs = (await C.idbGet(C.STORE_KV, 'pending_blobs')) || [];
       for (const blobId of pendingBlobs) {
         const blobBytes = await C.idbGet(C.STORE_BLOBS, blobId);
@@ -1061,32 +1092,23 @@
             token,
             `data/blobs/${blobId}.lbt`,
             blobBytes instanceof Uint8Array ? blobBytes : new Uint8Array(blobBytes),
-            `${commitMsg} (${blobId.slice(0, 8)}.lbt)`,
+            opaqueMsg,
             true
           );
         }
       }
       await C.idbPut(C.STORE_KV, [], 'pending_blobs');
 
-      const encVault = await C.encryptVaultDoc(state.rawVaultKey, state.vault);
-      await githubPutFile(
-        repo,
-        branch,
-        token,
-        'data/vault.enc.json',
-        JSON.stringify(encVault, null, 2) + '\n',
-        commitMsg
-      );
+      const vaultBytes = await C.sealVaultBytes(state.rawVaultKey, state.vault);
+      await githubPutFile(repo, branch, token, 'data/v.lbt', vaultBytes, opaqueMsg, true);
 
       if (state.authDoc) {
-        await githubPutFile(
-          repo,
-          branch,
-          token,
-          'data/auth.json',
-          JSON.stringify(state.authDoc, null, 2) + '\n',
-          `${commitMsg} (auth)`
-        );
+        const authBytes = await C.sealAuthBytes(state.rawVaultKey, state.authDoc);
+        await githubPutFile(repo, branch, token, 'data/a.lbt', authBytes, opaqueMsg, true);
+      }
+
+      for (const legacyPath of ['data/vault.enc.json', 'data/auth.json']) {
+        await githubDeleteFile(repo, branch, token, legacyPath, opaqueMsg);
       }
 
       await C.idbPut(C.STORE_KV, false, 'local_dirty');
@@ -1097,10 +1119,10 @@
       $('#actionsBox').hidden = false;
       $('#actionsLink').href = `https://github.com/${repo}/actions`;
       $('#actionsTitle').textContent = `${commitMsg} · Deploy gestartet`;
-      $('#actionsDetail').textContent = `Gepusht auf ${repo} (${branch})`;
+      $('#actionsDetail').textContent = `Gepusht als „${opaqueMsg}“ (verschlüsselt, ohne Klartext im Repo)`;
       setTimeout(checkLatestActionRun, 4500);
 
-      ghOk.textContent = `Gepusht (${commitMsg}). GitHub Actions startet automatisch.`;
+      ghOk.textContent = `Gepusht (${commitMsg}). Im Repo nur verschlüsselte .lbt-Dateien, Commit „${opaqueMsg}“.`;
       ghOk.hidden = false;
     } catch (err) {
       switchTab('publish');
@@ -1111,6 +1133,7 @@
 
   function logout() {
     C.clearSessionCookie();
+    C.clearAllSavedAccounts();
     location.replace('../');
   }
 
@@ -1126,7 +1149,8 @@
     }
 
     try {
-      state.authDoc = await C.loadAuthDocument('../');
+      const authWire = await C.loadAuthWire('../');
+      state.authDoc = await C.openAuthDoc(saved.rawVaultKey, authWire);
       const { encDoc, localDirty } = await C.loadEncryptedVaultDocument('../');
       const vault = await C.decryptVaultDoc(saved.rawVaultKey, encDoc);
       if (!vault.siteConfig) vault.siteConfig = { ...C.DEFAULT_SITE_CONFIG };
@@ -1147,6 +1171,20 @@
     $('#rolePillText').textContent = `${state.session.username} · Admin`;
     $('#adminShell').hidden = false;
     C.startAmbientCanvas($('#adminCanvas'));
+    C.upsertSavedAccount(state.session, state.rawVaultKey, state.preconfiguredGhToken, true);
+
+    C.mountAccountSwitcher({
+      pillEl: $('#rolePill'),
+      getSession: () => state.session,
+      getRawVaultKey: () => state.rawVaultKey,
+      getBasePath: () => '../',
+      onSwitch: async (entry, remember) => {
+        C.saveSessionCookie(entry.session, entry.rawVaultKey, remember, entry.ghToken || '');
+        if (entry.session.role === 'admin') location.reload();
+        else location.replace('../');
+      },
+      onLogout: logout,
+    });
 
     const mq = window.matchMedia('(max-width: 1020px)');
     const syncSideBtn = () => {
