@@ -25,6 +25,7 @@ window.ToolsCore = (() => {
   const CAT_LABELS = {
     batch: 'Batch / VBS',
     cpp: 'Remake',
+    spinoff: 'Spinoff',
     android: 'Android / Kotlin',
     other: 'Sonstige',
   };
