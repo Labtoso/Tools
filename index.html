@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Schibsted+Grotesk:wght@400..700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
   <header class="bar" id="bar">
@@ -503,35 +503,25 @@
     </div>
   </div>
 
-  <div class="modal" id="dlChoiceModal" aria-hidden="true">
-    <div class="modal-box" role="dialog" aria-modal="true" style="width:min(460px,100%);">
-      <div class="modal-h">
-        <div>
-          <h3 id="dlChoiceTitle">Version wählen</h3>
-          <small>Spinoff oder neueste normale Version herunterladen</small>
-        </div>
-        <button class="x" id="closeDlChoice" type="button" aria-label="Schließen">✕</button>
+  <div class="dl-pop" id="dlPopover" hidden role="menu" aria-label="Download-Version wählen">
+    <div class="dl-pop-arrow" aria-hidden="true"></div>
+    <button type="button" class="dl-pop-opt acc" id="dlChoiceSpinoff" role="menuitem">
+      <div class="dl-pop-top">
+        <strong>Spinoff</strong>
+        <span class="yours acc" id="dlChoiceSpinoffVer">Spinoff</span>
       </div>
-      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
-        <button type="button" class="dl-choice-card acc" id="dlChoiceSpinoff">
-          <div class="dl-choice-top">
-            <strong>Spinoff herunterladen</strong>
-            <span class="yours acc" id="dlChoiceSpinoffVer">Spinoff</span>
-          </div>
-          <small id="dlChoiceSpinoffMeta">—</small>
-        </button>
-        <button type="button" class="dl-choice-card" id="dlChoiceNormal">
-          <div class="dl-choice-top">
-            <strong>Neueste normale Version</strong>
-            <span class="yours" id="dlChoiceNormalVer">Latest</span>
-          </div>
-          <small id="dlChoiceNormalMeta">—</small>
-        </button>
+      <small id="dlChoiceSpinoffMeta">—</small>
+    </button>
+    <button type="button" class="dl-pop-opt" id="dlChoiceNormal" role="menuitem">
+      <div class="dl-pop-top">
+        <strong>Normale Version</strong>
+        <span class="yours" id="dlChoiceNormalVer">Latest</span>
       </div>
-    </div>
+      <small id="dlChoiceNormalMeta">—</small>
+    </button>
   </div>
 
   <script src="core.js?v=16"></script>
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

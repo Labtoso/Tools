@@ -2567,52 +2567,95 @@ textarea {
   justify-content: flex-end;
 }
 
-.dl-choice-card {
-  width: 100%;
-  padding: 15px 16px;
-  border-radius: 11px;
+.dl-pop {
+  position: fixed;
+  z-index: 66;
+  width: min(296px, calc(100vw - 24px));
+  padding: 8px;
+  border-radius: 13px;
   border: 1px solid var(--line2);
+  background: var(--bg2);
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, .85);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: cselectIn .15s cubic-bezier(.2, .8, .2, 1);
+}
+
+.dl-pop[hidden] {
+  display: none;
+}
+
+.dl-pop-arrow {
+  position: absolute;
+  top: -7px;
+  left: var(--arrow-x, 50%);
+  width: 12px;
+  height: 12px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--bg2);
+  border-top: 1px solid var(--line2);
+  border-left: 1px solid var(--line2);
+  pointer-events: none;
+}
+
+.dl-pop.above .dl-pop-arrow {
+  top: auto;
+  bottom: -7px;
+  border-top: 0;
+  border-left: 0;
+  border-right: 1px solid var(--line2);
+  border-bottom: 1px solid var(--line2);
+}
+
+.dl-pop-opt {
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
   background: var(--bg);
   color: var(--paper);
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  transition: border-color .16s, background-color .16s, transform .16s;
+  gap: 4px;
+  transition: border-color .15s, background-color .15s;
 }
 
-.dl-choice-card:hover {
-  border-color: var(--paper);
+.dl-pop-opt:hover {
+  border-color: var(--dim);
   background: var(--bg3);
-  transform: translateY(-1px);
 }
 
-.dl-choice-card.acc {
-  border-color: rgba(var(--acc-rgb), .48);
+.dl-pop-opt.acc {
+  border-color: rgba(var(--acc-rgb), .42);
   background: rgba(var(--acc-rgb), .07);
 }
 
-.dl-choice-card.acc:hover {
+.dl-pop-opt.acc:hover {
   border-color: var(--accent);
-  background: rgba(var(--acc-rgb), .13);
+  background: rgba(var(--acc-rgb), .14);
 }
 
-.dl-choice-top {
+.dl-pop-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
-.dl-choice-top strong {
-  font: 600 15px/1.25 var(--sans);
+.dl-pop-top strong {
+  font: 600 14px/1.2 var(--sans);
   color: var(--paper);
 }
 
-.dl-choice-card small {
-  font: 13px/1.4 var(--sans);
+.dl-pop-opt small {
+  font: 12.5px/1.35 var(--sans);
   color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dv-dl-btn {

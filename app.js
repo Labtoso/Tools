@@ -95,8 +95,7 @@
     const anyOpen =
       $('#previewModal').classList.contains('open') ||
       $('#forcePwModal').classList.contains('open') ||
-      $('#syncCodeModal').classList.contains('open') ||
-      $('#dlChoiceModal').classList.contains('open');
+      $('#syncCodeModal').classList.contains('open');
     document.body.classList.toggle('modal-open', anyOpen);
   }
 
@@ -132,33 +131,53 @@
     return null;
   }
 
-  function openDlChoiceModal(script, choice) {
-    state.pendingDlChoice = choice;
-    $('#dlChoiceTitle').textContent = script.title || 'Version wählen';
+  function openDlPopover(script, choice, anchorEl) {
+    const pop = $('#dlPopover');
+    if (!pop.hidden && state.pendingDlChoice?.anchorEl === anchorEl) {
+      closeDlPopover();
+      return;
+    }
+    state.pendingDlChoice = { ...choice, anchorEl };
     const spVer = C.formatVersion(choice.spinoff.version || '1.0.0');
     const nmVer = C.formatVersion(choice.normal.version || '1.0.0');
-    $('#dlChoiceSpinoffVer').textContent = `${spVer} · Spinoff`;
+    $('#dlChoiceSpinoffVer').textContent = spVer;
     $('#dlChoiceSpinoffMeta').textContent = `${choice.spinoff.filename || ''} · ${C.formatBytes(C.getScriptByteSize(choice.spinoff))}`;
-    $('#dlChoiceNormalVer').textContent = `${nmVer} · Latest`;
+    $('#dlChoiceNormalVer').textContent = nmVer;
     $('#dlChoiceNormalMeta').textContent = `${choice.normal.filename || ''} · ${C.formatBytes(C.getScriptByteSize(choice.normal))}`;
-    const modal = $('#dlChoiceModal');
-    modal.classList.add('open');
-    modal.setAttribute('aria-hidden', 'false');
-    syncModalBodyState();
+
+    pop.classList.remove('above');
+    pop.hidden = false;
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = pop.offsetWidth || 296;
+    const popH = pop.offsetHeight || 140;
+    const pad = 12;
+    const btnCenterX = rect.left + rect.width / 2;
+    let left = btnCenterX - popW / 2;
+    left = Math.max(pad, Math.min(left, window.innerWidth - popW - pad));
+
+    let top = rect.bottom + 11;
+    if (top + popH > window.innerHeight - pad && rect.top - popH - 11 > pad) {
+      top = rect.top - popH - 11;
+      pop.classList.add('above');
+    }
+
+    const arrowX = Math.max(22, Math.min(btnCenterX - left, popW - 22));
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+    pop.style.setProperty('--arrow-x', `${Math.round(arrowX)}px`);
   }
 
-  function closeDlChoiceModal() {
+  function closeDlPopover() {
     state.pendingDlChoice = null;
-    const modal = $('#dlChoiceModal');
-    modal.classList.remove('open');
-    modal.setAttribute('aria-hidden', 'true');
-    syncModalBodyState();
+    const pop = $('#dlPopover');
+    if (pop) pop.hidden = true;
   }
 
-  function triggerScriptDownload(script) {
+  function triggerScriptDownload(script, anchorEl) {
     const choice = resolveSpinoffChoice(script);
-    if (choice) {
-      openDlChoiceModal(script, choice);
+    if (choice && anchorEl) {
+      openDlPopover(script, choice, anchorEl);
       return;
     }
     C.downloadScript(script, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
@@ -763,7 +782,7 @@
     $('#scrim').addEventListener('click', () => {
       document.body.classList.remove('set-open');
       setPreviewOpen(false);
-      closeDlChoiceModal();
+      closeDlPopover();
     });
 
     $('#langChoice').addEventListener('click', (e) => {
@@ -854,10 +873,11 @@
 
       const dlBtn = e.target.closest('button[data-dl]');
       if (dlBtn) {
+        e.stopPropagation();
         const s = state.vault.scripts.find((x) => x.id === dlBtn.dataset.dl);
         if (!s) return;
         if (state.session.role !== 'admin' && s.visibility === 'admin') return;
-        triggerScriptDownload(s);
+        triggerScriptDownload(s, dlBtn);
         return;
       }
 
@@ -905,18 +925,22 @@
         C.downloadScript(choice.spinoff, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
       }
     });
-    $('#closeDlChoice').addEventListener('click', closeDlChoiceModal);
-    $('#dlChoiceModal').addEventListener('click', (e) => {
-      if (e.target === $('#dlChoiceModal')) closeDlChoiceModal();
+    document.addEventListener('click', (e) => {
+      const pop = $('#dlPopover');
+      if (pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('button[data-dl]')) {
+        closeDlPopover();
+      }
     });
+    window.addEventListener('scroll', closeDlPopover, { passive: true });
+    window.addEventListener('resize', closeDlPopover);
     $('#dlChoiceSpinoff').addEventListener('click', () => {
       const target = state.pendingDlChoice?.spinoff;
-      closeDlChoiceModal();
+      closeDlPopover();
       if (target) C.downloadScript(target, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
     });
     $('#dlChoiceNormal').addEventListener('click', () => {
       const target = state.pendingDlChoice?.normal;
-      closeDlChoiceModal();
+      closeDlPopover();
       if (target) C.downloadScript(target, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
     });
     $('#dvCodeBtn').addEventListener('click', () => {
@@ -987,8 +1011,8 @@
         return;
       }
       if (e.key === 'Escape') {
-        if ($('#dlChoiceModal').classList.contains('open')) {
-          closeDlChoiceModal();
+        if (!$('#dlPopover').hidden) {
+          closeDlPopover();
         } else if ($('#previewModal').classList.contains('open')) {
           setPreviewOpen(false);
         } else if (document.body.classList.contains('set-open')) {
