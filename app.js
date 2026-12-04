@@ -268,7 +268,7 @@
     if (!state.vault || !state.session) return;
     const isAdmin = state.session.role === 'admin';
     const visible = (state.vault.scripts || []).filter((s) => isAdmin || s.visibility !== 'admin');
-    const counts = { batch: 0, cpp: 0, android: 0, other: 0 };
+    const counts = { batch: 0, cpp: 0, spinoff: 0, android: 0, other: 0 };
     visible.forEach((s) => {
       if (s.category && Object.prototype.hasOwnProperty.call(counts, s.category)) {
         counts[s.category] += 1;
