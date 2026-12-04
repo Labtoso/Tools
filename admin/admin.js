@@ -22,6 +22,7 @@
     auditLog: [],
     lbImages: [],
     lbIndex: 0,
+    isPushing: false,
   };
 
   function applyTheme(theme) {
@@ -975,38 +976,45 @@
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
     };
-
-    let sha;
-    const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}`, { headers });
-    if (getRes.ok) {
-      const data = await getRes.json();
-      sha = data.sha;
-    } else if (getRes.status !== 404) {
-      throw new Error(`GitHub GET ${path} (${getRes.status})`);
-    }
-
     const encodedContent = isRawBytes
       ? C.bytesToB64(contentInput)
       : C.bytesToB64(new TextEncoder().encode(contentInput));
 
-    const body = {
-      message,
-      content: encodedContent,
-      branch,
-    };
-    if (sha) body.sha = sha;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let sha;
+      const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}&_=${Date.now()}`, {
+        headers,
+        cache: 'no-store',
+      });
+      if (getRes.ok) {
+        const data = await getRes.json();
+        sha = data.sha;
+      } else if (getRes.status !== 404) {
+        throw new Error(`GitHub GET ${path} (${getRes.status})`);
+      }
 
-    const putRes = await fetch(apiBase, {
-      method: 'PUT',
-      headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+      const body = {
+        message,
+        content: encodedContent,
+        branch,
+      };
+      if (sha) body.sha = sha;
 
-    if (!putRes.ok) {
+      const putRes = await fetch(apiBase, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify(body),
+      });
+
+      if (putRes.ok) return putRes.json();
+      if ((putRes.status === 409 || putRes.status === 422) && attempt < 2) {
+        await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
+        continue;
+      }
       const errJson = await putRes.json().catch(() => ({}));
       throw new Error(errJson.message || `GitHub PUT ${path} (${putRes.status})`);
     }
-    return putRes.json();
   }
 
   async function githubDeleteFile(repo, branch, token, path, message) {
@@ -1016,13 +1024,17 @@
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
     };
-    const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}`, { headers });
+    const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}&_=${Date.now()}`, {
+      headers,
+      cache: 'no-store',
+    });
     if (getRes.status === 404) return false;
     if (!getRes.ok) throw new Error(`GitHub GET ${path} (${getRes.status})`);
     const { sha } = await getRes.json();
     const delRes = await fetch(apiBase, {
       method: 'DELETE',
       headers: { ...headers, 'Content-Type': 'application/json' },
+      cache: 'no-store',
       body: JSON.stringify({ message, sha, branch }),
     });
     if (!delRes.ok && delRes.status !== 404) {
@@ -1046,7 +1058,10 @@
     if (token) headers.Authorization = `Bearer ${token}`;
 
     try {
-      const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=1`, { headers });
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=1&_=${Date.now()}`, {
+        headers,
+        cache: 'no-store',
+      });
       if (!res.ok) return;
       const data = await res.json();
       const run = data.workflow_runs?.[0];
@@ -1061,7 +1076,15 @@
     }
   }
 
+  function setPushButtonsDisabled(disabled) {
+    ['#pushGhBtn', '#quickPushBtn', '#saveAndPushBtn', '#applyAndPushSyncBtn'].forEach((sel) => {
+      const btn = $(sel);
+      if (btn) btn.disabled = disabled;
+    });
+  }
+
   async function pushToGitHub(explicitMessage) {
+    if (state.isPushing) return;
     const repo = $('#ghRepo').value.trim() || 'Labtoso/Tools';
     const branch = $('#ghBranch').value.trim() || 'main';
     const token = getActiveGhToken();
@@ -1081,6 +1104,8 @@
       return;
     }
 
+    state.isPushing = true;
+    setPushButtonsDisabled(true);
     try {
       const opaqueMsg = opaqueCommitMessage();
       const pendingBlobs = (await C.idbGet(C.STORE_KV, 'pending_blobs')) || [];
@@ -1123,12 +1148,17 @@
       $('#actionsDetail').textContent = `Gepusht als „${opaqueMsg}“ (verschlüsselt, ohne Klartext im Repo)`;
       setTimeout(checkLatestActionRun, 4500);
 
+      ghErr.hidden = true;
       ghOk.textContent = `Gepusht (${commitMsg}). Im Repo nur verschlüsselte .lbt-Dateien, Commit „${opaqueMsg}“.`;
       ghOk.hidden = false;
     } catch (err) {
       switchTab('publish');
+      ghOk.hidden = true;
       ghErr.textContent = err.message || 'Push fehlgeschlagen.';
       ghErr.hidden = false;
+    } finally {
+      state.isPushing = false;
+      setPushButtonsDisabled(false);
     }
   }
 
