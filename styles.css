@@ -2559,6 +2559,62 @@ textarea {
   gap: 8px;
 }
 
+.dv-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.dl-choice-card {
+  width: 100%;
+  padding: 15px 16px;
+  border-radius: 11px;
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--paper);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color .16s, background-color .16s, transform .16s;
+}
+
+.dl-choice-card:hover {
+  border-color: var(--paper);
+  background: var(--bg3);
+  transform: translateY(-1px);
+}
+
+.dl-choice-card.acc {
+  border-color: rgba(var(--acc-rgb), .48);
+  background: rgba(var(--acc-rgb), .07);
+}
+
+.dl-choice-card.acc:hover {
+  border-color: var(--accent);
+  background: rgba(var(--acc-rgb), .13);
+}
+
+.dl-choice-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dl-choice-top strong {
+  font: 600 15px/1.25 var(--sans);
+  color: var(--paper);
+}
+
+.dl-choice-card small {
+  font: 13px/1.4 var(--sans);
+  color: var(--muted);
+}
+
 .dv-dl-btn {
   min-width: 210px;
   justify-content: center;

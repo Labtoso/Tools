@@ -19,6 +19,7 @@
     accent: 'amber',
     pendingInvite: null,
     pendingForcePw: null,
+    pendingDlChoice: null,
   };
 
   const I18N = {
@@ -94,8 +95,73 @@
     const anyOpen =
       $('#previewModal').classList.contains('open') ||
       $('#forcePwModal').classList.contains('open') ||
-      $('#syncCodeModal').classList.contains('open');
+      $('#syncCodeModal').classList.contains('open') ||
+      $('#dlChoiceModal').classList.contains('open');
     document.body.classList.toggle('modal-open', anyOpen);
+  }
+
+  function isSpinoffType(type) {
+    return String(type || '').trim().toLowerCase() === 'spinoff';
+  }
+
+  function resolveSpinoffChoice(script) {
+    const isAdmin = state.session?.role === 'admin';
+    const releases = Array.isArray(script.releases) ? script.releases : [];
+    const latestType = script.updates?.[0]?.type || '';
+    const latestIsSpinoff = isSpinoffType(latestType) || script.category === 'spinoff';
+
+    let spinoffTarget = latestIsSpinoff ? script : null;
+    let normalTarget = latestIsSpinoff ? null : script;
+
+    for (const rel of releases) {
+      const relIsSpinoff = isSpinoffType(rel.updateType);
+      if (relIsSpinoff && !spinoffTarget) spinoffTarget = rel;
+      if (!relIsSpinoff && !normalTarget) normalTarget = rel;
+    }
+
+    if (spinoffTarget && !normalTarget && script.referenceScriptId && state.vault) {
+      const ref = state.vault.scripts.find((x) => x.id === script.referenceScriptId);
+      if (ref && (isAdmin || ref.visibility !== 'admin')) {
+        normalTarget = ref;
+      }
+    }
+
+    if (spinoffTarget && normalTarget) {
+      return { spinoff: spinoffTarget, normal: normalTarget };
+    }
+    return null;
+  }
+
+  function openDlChoiceModal(script, choice) {
+    state.pendingDlChoice = choice;
+    $('#dlChoiceTitle').textContent = script.title || 'Version wählen';
+    const spVer = C.formatVersion(choice.spinoff.version || '1.0.0');
+    const nmVer = C.formatVersion(choice.normal.version || '1.0.0');
+    $('#dlChoiceSpinoffVer').textContent = `${spVer} · Spinoff`;
+    $('#dlChoiceSpinoffMeta').textContent = `${choice.spinoff.filename || ''} · ${C.formatBytes(C.getScriptByteSize(choice.spinoff))}`;
+    $('#dlChoiceNormalVer').textContent = `${nmVer} · Latest`;
+    $('#dlChoiceNormalMeta').textContent = `${choice.normal.filename || ''} · ${C.formatBytes(C.getScriptByteSize(choice.normal))}`;
+    const modal = $('#dlChoiceModal');
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    syncModalBodyState();
+  }
+
+  function closeDlChoiceModal() {
+    state.pendingDlChoice = null;
+    const modal = $('#dlChoiceModal');
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    syncModalBodyState();
+  }
+
+  function triggerScriptDownload(script) {
+    const choice = resolveSpinoffChoice(script);
+    if (choice) {
+      openDlChoiceModal(script, choice);
+      return;
+    }
+    C.downloadScript(script, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
   }
 
   function setForcePwOpen(open) {
@@ -409,9 +475,20 @@
     const clWrap = $('#dvChangelog');
     const clList = $('#dvChangelogList');
 
-    $('#dvDownloadLabel').textContent = releases.length
-      ? `Download (${verLabel} · Latest)`
-      : `Download (${verLabel})`;
+    const spinoffChoice = resolveSpinoffChoice(script);
+    const spBtn = $('#dvSpinoffBtn');
+    if (spinoffChoice) {
+      const nmVer = C.formatVersion(spinoffChoice.normal.version || '1.0.0');
+      const spVer = C.formatVersion(spinoffChoice.spinoff.version || '1.0.0');
+      $('#dvDownloadLabel').textContent = `Download (${nmVer} · Normal)`;
+      $('#dvSpinoffLabel').textContent = `Spinoff (${spVer})`;
+      spBtn.hidden = false;
+    } else {
+      spBtn.hidden = true;
+      $('#dvDownloadLabel').textContent = releases.length
+        ? `Download (${verLabel} · Latest)`
+        : `Download (${verLabel})`;
+    }
 
     if (releases.length || updates.length) {
       clWrap.hidden = false;
@@ -686,6 +763,7 @@
     $('#scrim').addEventListener('click', () => {
       document.body.classList.remove('set-open');
       setPreviewOpen(false);
+      closeDlChoiceModal();
     });
 
     $('#langChoice').addEventListener('click', (e) => {
@@ -779,7 +857,7 @@
         const s = state.vault.scripts.find((x) => x.id === dlBtn.dataset.dl);
         if (!s) return;
         if (state.session.role !== 'admin' && s.visibility === 'admin') return;
-        C.downloadScript(s, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
+        triggerScriptDownload(s);
         return;
       }
 
@@ -814,7 +892,32 @@
 
     $('#dvDownloadBtn').addEventListener('click', () => {
       const s = state.vault?.scripts.find((x) => x.id === state.detailScriptId);
-      if (s) C.downloadScript(s, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
+      if (!s) return;
+      const choice = resolveSpinoffChoice(s);
+      const target = choice ? choice.normal : s;
+      C.downloadScript(target, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
+    });
+    $('#dvSpinoffBtn').addEventListener('click', () => {
+      const s = state.vault?.scripts.find((x) => x.id === state.detailScriptId);
+      if (!s) return;
+      const choice = resolveSpinoffChoice(s);
+      if (choice) {
+        C.downloadScript(choice.spinoff, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
+      }
+    });
+    $('#closeDlChoice').addEventListener('click', closeDlChoiceModal);
+    $('#dlChoiceModal').addEventListener('click', (e) => {
+      if (e.target === $('#dlChoiceModal')) closeDlChoiceModal();
+    });
+    $('#dlChoiceSpinoff').addEventListener('click', () => {
+      const target = state.pendingDlChoice?.spinoff;
+      closeDlChoiceModal();
+      if (target) C.downloadScript(target, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
+    });
+    $('#dlChoiceNormal').addEventListener('click', () => {
+      const target = state.pendingDlChoice?.normal;
+      closeDlChoiceModal();
+      if (target) C.downloadScript(target, state.rawVaultKey, '').catch((err) => alert(err.message || 'Download fehlgeschlagen.'));
     });
     $('#dvCodeBtn').addEventListener('click', () => {
       const s = state.vault?.scripts.find((x) => x.id === state.detailScriptId);
@@ -884,7 +987,9 @@
         return;
       }
       if (e.key === 'Escape') {
-        if ($('#previewModal').classList.contains('open')) {
+        if ($('#dlChoiceModal').classList.contains('open')) {
+          closeDlChoiceModal();
+        } else if ($('#previewModal').classList.contains('open')) {
           setPreviewOpen(false);
         } else if (document.body.classList.contains('set-open')) {
           document.body.classList.remove('set-open');
